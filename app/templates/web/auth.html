@@ -5,7 +5,7 @@
 {% block foot %}{% endblock %}
 {% block bar %}<a class="back" href="{{ url_for('main.home') }}">{{ ic.icon('back') }}Trang chủ</a>{% endblock %}
 {% block main %}
-<div class="door-side">{{ ic.photo('cho-dang-nhap', 1100, 1375, lazy=false) }}
+<div class="door-side"><img src="{{ url_for('static', filename='ui/img/home/hero-bg.webp') }}" width="2048" height="1184" alt="">
   <ul><li>{{ ic.pic('wallet') }}Số dư giữ nguyên giữa các trạm</li><li>{{ ic.pic('ticket') }}Thẻ voucher mua hàng bằng mã QR</li><li>{{ ic.pic('heart') }}Góp từ thiện từ số dư</li></ul></div>
 <div class="auth" data-next="{{ next_url }}" data-demo="{{ demo_otp }}">
   <section data-view="login">

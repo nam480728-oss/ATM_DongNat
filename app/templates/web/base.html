@@ -7,7 +7,7 @@
   <title>{% block title %}PEACE – ATM Đồng Nát thông minh{% endblock %}</title>
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='ui/img/icon.svg') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='ui/fonts.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='ui/ui.css') }}">
+  {% block css %}<link rel="stylesheet" href="{{ url_for('static', filename='ui/ui.css') }}">{% endblock %}
   <script src="{{ url_for('static', filename='i18n/en.js') }}"></script>
   <script src="{{ url_for('static', filename='i18n/i18n.js') }}"></script>
   {% block head %}{% endblock %}

@@ -1,7 +1,7 @@
 """Trang chủ và các lối vào."""
 import re
 
-from app.models import Setting, db
+from app.models import Setting, Transaction, db
 
 
 def test_home_has_four_doors_in_order(ctx):
@@ -15,6 +15,15 @@ def test_home_prices_come_from_settings(ctx):
         db.session.merge(Setting(key="price_bottle", value="1250"))
         db.session.commit()
     assert "1.250đ" in ctx["client"].get("/").get_data(as_text=True)
+
+
+def test_home_counts_only_items_the_stations_took(ctx):
+    with ctx["app"].app_context():
+        for n, status, source in ((1234, "accepted", "tray"), (50, "rejected", "tray"), (70, "accepted", "camera")):
+            db.session.add(Transaction(bottles=n, cans=0, price_bottle=200, price_can=300, status=status, source=source))
+        db.session.commit()
+    html = ctx["client"].get("/").get_data(as_text=True)
+    assert re.search(r">1\.234</b><span>Chai nhựa đã thu gom", html)
 
 
 def test_doors_open(ctx):

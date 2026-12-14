@@ -1,19 +1,19 @@
 /* Trang cửa hàng /shop (dùng kèm ui/ui.css): quầy thu ngân rộng hết màn hình.
    body.embed: nhúng trong quầy thu ngân của Demo 3D, khung hẹp nên xếp một cột. */
-.shop-page { background: var(--mist); min-height: 100vh; display: flex; flex-direction: column; }
+.shop-page { background: linear-gradient(180deg, #f7f9fb, #e6ebf0); min-height: 100vh; display: flex; flex-direction: column; }
 .shop-page > main { flex: 1; display: grid; }
 .for-shop { white-space: nowrap; font-weight: 600; color: var(--sea); }
 .shop { display: grid; min-width: 0; }
 .shop h1 { font-size: clamp(32px, 2.8vw, 46px); font-weight: 800; letter-spacing: -.025em; }
 .shop h2 { font-size: 20px; font-weight: 800; }
 
-#login { display: grid; grid-template-columns: 1.1fr 1fr; background: #fff; }
-.shop-pic { position: relative; background: var(--sea-bg); } .shop-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 60% 50%; }
-.login-box { width: min(500px, 100%); margin: auto; padding: 32px 24px 72px; display: grid; gap: 12px; } .login-box form { margin-top: 12px; }
+#login { display: grid; grid-template-columns: 1.1fr 1fr; padding: 24px var(--pad); gap: 24px; }
+.shop-pic { position: relative; border-radius: 32px; overflow: hidden; background: var(--sea-bg); } .shop-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 60% 50%; }
+.login-box { width: min(500px, 100%); margin: auto; padding: clamp(26px, 2.6vw, 44px); border-radius: 32px; background: #fff; box-shadow: var(--lift); display: grid; gap: 12px; } .login-box form { margin-top: 12px; }
 
 .stack { display: grid; gap: 16px; min-width: 0; }
 .stack label { display: grid; gap: 6px; font-weight: 600; font-size: 15px; }
-.stack input { width: 100%; min-height: 54px; padding: 10px 16px; border: 1.5px solid #bfd3c6; border-radius: 14px; background: #fff; color: var(--ink); font: 600 18px/1.3 var(--font); }
+.stack input { width: 100%; min-height: 54px; padding: 10px 16px; border: 1.5px solid #c5d3d5; border-radius: 16px; background: #fff; color: var(--ink); font: 600 18px/1.3 var(--font); }
 .stack input:focus { outline: 3px solid color-mix(in srgb, var(--sea-mid) 60%, transparent); outline-offset: 0; border-color: var(--sea); }
 #code { letter-spacing: .08em; text-transform: uppercase; } #code::placeholder { text-transform: none; letter-spacing: 0; font-weight: 500; }
 .btn.sm { min-height: 42px; padding: 0 16px; font-size: 15px; flex: none; white-space: nowrap; }
@@ -21,11 +21,11 @@
 .mono { font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 
 #desk { display: flex; flex-direction: column; min-width: 0; }
-.desk-head { padding: 14px var(--pad); background: var(--pine); }
-#mname { font-size: 21px; min-width: 0; color: #fff; } #mname small { display: block; font-size: 14px; font-weight: 500; color: #bfe0ca; }
+.desk-head { padding: 14px var(--pad); background: var(--panel); }
+#mname { font-size: 21px; min-width: 0; color: #fff; } #mname small { display: block; font-size: 14px; font-weight: 500; color: #cfe3da; }
 .desk { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) clamp(380px, 31vw, 620px); grid-template-rows: auto 1fr auto; gap: clamp(14px, 1.2vw, 24px); padding: clamp(14px, 1.6vw, 30px) var(--pad) 40px; align-items: start; }
-.pane { min-width: 0; border-radius: 24px; background: #fff; padding: clamp(18px, 1.7vw, 30px); }
-.scan { display: grid; grid-template-columns: auto minmax(0, 1.4fr) minmax(0, 1fr); align-items: center; gap: 14px clamp(16px, 2vw, 36px); background: var(--sea); color: #fff; }
+.pane { min-width: 0; border-radius: 28px; background: #fff; box-shadow: var(--lift); padding: clamp(18px, 1.7vw, 30px); }
+.scan { display: grid; grid-template-columns: auto minmax(0, 1.4fr) minmax(0, 1fr); align-items: center; gap: 14px clamp(16px, 2vw, 36px); background: linear-gradient(120deg, #053240, #0b6b87); color: #fff; }
 .scan > .pic { width: clamp(64px, 5.4vw, 104px); height: clamp(64px, 5.4vw, 104px); }
 .scan #check-form { grid-template-columns: 1fr auto; align-items: end; gap: 10px; } .scan #check-form .btn { min-height: 54px; }
 .scan p { font-size: 14px; line-height: 1.5; color: #e4f5fa; }
@@ -48,7 +48,7 @@
 .vcard .amt { font-size: 46px; font-weight: 800; letter-spacing: -.03em; line-height: 1.2; color: var(--pine); } .vcard.bad .amt { color: var(--red); }
 .vcard .code { font-weight: 600; letter-spacing: .08em; } .vcard .btn { margin-top: 12px; }
 .money-in { font-size: 26px !important; text-align: right; }
-.paid-ok { border-radius: 20px; padding: 24px; text-align: center; background: var(--green); color: #fff; } .paid-ok .big { font-size: 25px; font-weight: 800; }
+.paid-ok { border-radius: 20px; padding: 24px; text-align: center; background: var(--panel); color: #fff; } .paid-ok .big { font-size: 25px; font-weight: 800; }
 
 /* hóa đơn + lịch sử */
 .bill { display: grid; gap: 12px; }
@@ -56,7 +56,7 @@
 .bill li { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .bill .qty { display: flex; gap: 8px; align-items: center; } .bill .qty .btn { min-height: 38px; width: 38px; padding: 0; border-radius: 50%; }
 .bill .sum { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-.bill .sum.big { padding: 16px 20px; border-radius: 18px; background: var(--sun); color: var(--pine); font-size: 19px; font-weight: 800; } .bill .sum.big span:last-child { font-size: 30px; letter-spacing: -.02em; }
+.bill .sum.big { padding: 16px 20px; border-radius: 18px; background: var(--panel); color: #fff; font-size: 19px; font-weight: 800; } .bill .sum.big span:last-child { font-size: 30px; letter-spacing: -.02em; color: var(--lime); }
 #bill-pay { min-height: 60px; font-size: 19px; }
 .bill .warn { color: var(--amber); font-weight: 600; font-size: 14px; }
 .bill p { font-size: 14px; }
@@ -66,9 +66,9 @@
 
 @media (max-width: 1100px) { .scan { grid-template-columns: auto minmax(0, 1fr); } .scan p { grid-column: 1 / -1; } }
 @media (max-width: 899px) {
-  #login { display: block; } .shop-pic { height: 180px; } .login-box { padding: 26px var(--pad) 48px; }
+  #login { display: block; } .shop-pic { height: 180px; border-radius: 24px; } .login-box { margin-top: 16px; padding: 24px 20px; border-radius: 24px; }
   .desk { display: flex; flex-direction: column; align-items: stretch; } .till { position: static; }
-  .for-shop { font-size: 14px; } .scan { grid-template-columns: minmax(0, 1fr); } .scan > .pic { display: none; }
+  .for-shop { font-size: 14px; white-space: normal; line-height: 1.25; text-align: right; } .scan { grid-template-columns: minmax(0, 1fr); } .scan > .pic { display: none; }
   .catalog { grid-template-columns: repeat(2, 1fr); } .till-empty { display: none; } .till:not(:has(.bill:not([hidden]), #receipt:not(:empty), #result:not(:empty))) { display: none; }
 }
 [hidden] { display: none !important; }
@@ -76,7 +76,7 @@
 /* trong quầy thu ngân của Demo 3D: hóa đơn trước, rồi tới ô nhập mã */
 body.embed { font-size: 15px; background: #fff; } body.embed .bar, body.embed .scan > .pic, body.embed .till-empty { display: none; }
 body.embed .desk-head { padding: 10px 14px; } body.embed .desk { display: flex; flex-direction: column; align-items: stretch; gap: 12px; padding: 12px; }
-body.embed .pane { padding: 0; border-radius: 0; } body.embed .till { order: -2; position: static; } body.embed .goods { order: -1; }
+body.embed .pane { padding: 0; border-radius: 0; box-shadow: none; } body.embed .till { order: -2; position: static; } body.embed .goods { order: -1; }
 body.embed .till:not(:has(.bill:not([hidden]), #receipt:not(:empty), #result:not(:empty))) { display: none; }
 body.embed .scan { display: grid; grid-template-columns: 1fr; padding: 16px; border-radius: 18px; } body.embed .catalog { grid-template-columns: repeat(2, 1fr); } body.embed .good { padding: 10px 12px; font-size: 14px; } body.embed .good .pic { width: 36px; height: 36px; margin-bottom: 2px; } body.embed .good span { min-height: 0; } body.embed .good b { font-size: 16px; }
 body.embed .goods summary { font-size: 16px; } body.embed .shop h2 { font-size: 17px; }

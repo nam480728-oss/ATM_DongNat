@@ -5,7 +5,7 @@
   <aside class="rail">
     <a class="mark" href="{{ url_for('main.home') }}">{{ ic.mark() }}PEACE</a>
     {% block nav %}{% endblock %}
-    <svg class="rail-sea" aria-hidden="true" preserveAspectRatio="none"><use href="{{ url_for('static', filename='ui/img/pics.svg') }}#wave"/></svg>
+    <img class="rail-leaf" src="{{ url_for('static', filename='ui/img/home/la-goc.webp') }}" width="555" height="438" alt="">
   </aside>
   <div class="col">
     <header class="top">{% block bar %}{% endblock %}<span data-lang-pick></span></header>

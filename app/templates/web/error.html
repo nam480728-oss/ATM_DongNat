@@ -4,7 +4,7 @@
 {% block body %}split{% endblock %}
 {% block foot %}{% endblock %}
 {% block main %}
-<div class="door-side low">{{ ic.photo('chai-lon', 1000, 750, en=false, lazy=false) }}</div>
+<div class="door-side"><img src="{{ url_for('static', filename='ui/img/home/hero-bg.webp') }}" width="2048" height="1184" alt=""></div>
 <section class="auth">
   <h1>{{ title }}</h1>
   <p class="muted lead">{{ note }}</p>

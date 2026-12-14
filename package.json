@@ -1,0 +1,12 @@
+{
+  "name": "atm-dong-nat",
+  "private": true,
+  "scripts": {
+    "css": "tailwindcss -i app/tailwind.css -o app/static/ui/tailwind.css --minify",
+    "css:watch": "tailwindcss -i app/tailwind.css -o app/static/ui/tailwind.css --watch"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "tailwindcss": "^4.3.5"
+  }
+}

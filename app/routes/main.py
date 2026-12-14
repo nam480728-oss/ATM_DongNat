@@ -1,9 +1,10 @@
 from flask import (Blueprint, abort, current_app, jsonify, redirect, render_template, request, send_from_directory,
                    url_for)
+from sqlalchemy import func
 
 from app import tour
 from app.areas import AREAS, BY_SLUG, FIRST
-from app.models import Merchant, Station, db
+from app.models import Merchant, Station, Transaction, db
 from app.services import settings_service, station_service
 
 bp = Blueprint("main", __name__)
@@ -33,7 +34,12 @@ def home():
         {"name": "Demo 3D", "icon": "cube", "url": url_for("main.areas"), "note": "Chọn khu ở Đà Nẵng, dùng thử trạm"},
         {"name": "Demo thực tế", "icon": "camera", "url": url_for("camera.page"), "note": "Nhận diện chai, lon qua camera"},
     ]
-    return render_template("web/home.html", doors=doors, price_bottle=price_bottle, price_can=price_can)
+    # chỉ tính chai, lon thật sự vào trạm (bỏ lượt thử bằng camera)
+    bottles, cans = db.session.query(
+        func.coalesce(func.sum(Transaction.bottles), 0), func.coalesce(func.sum(Transaction.cans), 0)
+    ).filter(Transaction.status == "accepted", Transaction.source != "camera").one()
+    return render_template("web/home.html", doors=doors, price_bottle=price_bottle, price_can=price_can, tour_slug=FIRST,
+                           bottles=int(bottles), cans=int(cans), stations=Station.query.filter_by(is_active=True).count())
 
 
 def _active():

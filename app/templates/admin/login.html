@@ -5,7 +5,7 @@
 {% block foot %}{% endblock %}
 {% block bar %}<a class="back" href="{{ url_for('main.home') }}">{{ ic.icon('back') }}Trang chủ</a>{% endblock %}
 {% block main %}
-<div class="door-side low">{{ ic.photo('cua-admin', 1000, 750, lazy=false) }}</div>
+<div class="door-side"><img src="{{ url_for('static', filename='ui/img/home/hero-bg.webp') }}" width="2048" height="1184" alt=""></div>
 <section class="auth">
   <h1>Admin</h1>
   <p class="muted lead">Dành cho người quản lý ATM, người dùng và tiền.</p>

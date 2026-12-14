@@ -1,65 +1,111 @@
 {% extends "web/base.html" %}
-{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='ui/home.css') }}">{% endblock %}
-{% block body %}home{% endblock %}
 {% macro vnd(n) %}{{ '{:,}'.format(n).replace(',', '.') }}đ{% endmacro %}
-{% set photos = {'user': 'cua-nguoi-dung', 'admin': 'cua-admin', 'cube': 'cua-demo-3d'} %}
-{% block links %}<nav class="jump" aria-label="Trong trang này"><a href="#cach-dung">Cách dùng</a><a href="#gia">Giá đổi</a><a href="#tram">Các trạm</a></nav>{% endblock %}
-{% block bar %}<a class="btn btn-main sign" href="{{ url_for('user.page') }}">Đăng nhập</a>{% endblock %}
-{% block main %}
-<section class="hero">
-  {{ ic.photo('hero', 2400, 1100, 'Trạm PEACE trên vỉa hè ven biển trong bản mô phỏng 3D', 'hero-img', lazy=false) }}
-  <div class="hero-text">
-    <h1>Đổi chai nhựa, lon nhôm lấy tiền ngay tại trạm</h1>
-    <p>Bỏ vào khay, máy tự nhận diện và đếm. Bạn nhận tiền, lấy voucher hoặc góp từ thiện.</p>
+{% macro so(n) %}{{ '{:,}'.format(n).replace(',', '.') }}{% endmacro %}
+{% macro img(name, w, h, alt='', cls='', lazy=true) %}<img src="{{ url_for('static', filename='ui/img/home/' ~ name ~ '.webp') }}" width="{{ w }}" height="{{ h }}" alt="{{ alt }}" class="{{ cls }}"{% if lazy %} loading="lazy"{% else %} fetchpriority="high"{% endif %}>{% endmacro %}
+{# Biểu tượng tô chuyển màu xanh (dải màu #g-icon khai báo ở đầu trang) #}
+{% macro solid(name, cls='') %}<svg class="{{ cls }} shrink-0" viewBox="0 0 24 24" fill="url(#g-icon)" aria-hidden="true">
+{%- if name == 'leaf' %}<path d="M21 3C10 3 4 7.5 4 14.5c0 1.6.3 3 .9 4.2L3 21l1 1 2.100-2.200C7.300 20.600 8.700 21 10.200 21 18 21 21 13 21 3Z"/><path d="M6 19.500C9 14 12.500 10.500 17 7.500" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="1.100" stroke-linecap="round"/>
+{%- elif name == 'wallet' %}<path d="M5.500 4H17v2H5.500a.5.500 0 0 0 0 1h13A2.500 2.500 0 0 1 21 9.500v9a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 3 18.500v-12A2.500 2.500 0 0 1 5.500 4Z"/><circle cx="16.700" cy="14" r="1.700" fill="#fff"/>
+{%- elif name == 'bank' %}<path d="M12 2.500 2.500 8v2h19V8L12 2.500ZM5 11.500h2.500V18H5zM10.750 11.500h2.500V18h-2.500zM16.500 11.500H19V18h-2.500zM3 19.500h18V22H3z"/>
+{%- elif name == 'ticket' %}<path d="M3.500 5.500h17A1.500 1.500 0 0 1 22 7v3a2 2 0 0 0 0 4v3a1.500 1.500 0 0 1-1.500 1.500h-17A1.500 1.500 0 0 1 2 17v-3a2 2 0 0 0 0-4V7a1.500 1.500 0 0 1 1.500-1.500Z"/><path d="M15 7.500v9.500" stroke="#fff" stroke-width="1.400" stroke-dasharray="2 1.700"/><path d="M6 10h5.500M6 13.500h4" stroke="#fff" stroke-width="1.400" stroke-linecap="round"/>
+{%- elif name == 'heart' %}<path d="M12 21S2.500 15 2.500 8.700A5.200 5.200 0 0 1 12 5.800a5.200 5.200 0 0 1 9.500 2.900C21.500 15 12 21 12 21Z"/>
+{%- elif name == 'bottle' %}<path d="M10 2h4v3c0 1.500 2.500 2.500 2.500 5.500V20a2 2 0 0 1-2 2h-5a2 2 0 0 1-2-2v-9.500C7.500 7.500 10 6.500 10 5V2Z"/><path d="M7.500 12.500h9M7.500 17h9" stroke="#fff" stroke-width="1.200"/>
+{%- elif name == 'can' %}<path d="M8 2.500h8L18 5v14l-2 2.500H8L6 19V5l2-2.500Z"/><path d="M6 6.500h12M6 17.500h12" stroke="#fff" stroke-width="1.200"/>
+{%- elif name == 'pin' %}<path d="M12 22s7.500-6.700 7.500-12.500a7.500 7.500 0 1 0-15 0C4.500 15.300 12 22 12 22Z"/><circle cx="12" cy="9.500" r="2.700" fill="#fff"/>
+{%- endif %}</svg>{% endmacro %}
+{% macro arrow(cls='size-5') %}<svg class="{{ cls }} shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg>{% endmacro %}
+{% macro logo(cls='') %}<a href="{{ url_for('main.home') }}" class="inline-flex items-center gap-2 font-bold tracking-tight text-white sm:gap-3 {{ cls }}"><svg class="size-[1.75em]" viewBox="0 0 40 40" aria-hidden="true"><path d="M33 2C17 4 9 12 10 24c.2 3 1.200 5.500 3 7.500C27 31 35 20 33 2Z" fill="url(#g-logo)"/><path d="M14 31C15 22 20 14 28 9" fill="none" stroke="#12663a" stroke-width="1.600" stroke-linecap="round"/><path d="M2 25c7-1 12 2 13 10C8 36 4 32 2 25ZM17 36c2-5 6-7 12-6-1 5-6 8-12 6Z" fill="#4cc25a"/></svg>PEACE</a>{% endmacro %}
+{% macro eyebrow(text) %}<p class="flex items-center gap-2.5 text-[15px] font-semibold uppercase text-forest">{{ solid('leaf', 'size-4.5') }}<span>{{ text }}</span></p>{% endmacro %}
+
+{% block css %}<link rel="stylesheet" href="{{ url_for('static', filename='ui/tailwind.css') }}">{% endblock %}
+{% block body %}overflow-x-hidden bg-fog{% endblock %}
+{% block frame %}
+<svg width="0" height="0" class="absolute" aria-hidden="true"><defs>
+  <linearGradient id="g-icon" x1="1" y1="0" x2="0" y2="1"><stop stop-color="#5ccb52"/><stop offset="1" stop-color="#0b6b3c"/></linearGradient>
+  <linearGradient id="g-logo" x1="1" y1="0" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".45" stop-color="#d8f5dc"/><stop offset="1" stop-color="#38b257"/></linearGradient>
+  <linearGradient id="g-panel" x1="0" x2="1"><stop stop-color="#042124"/><stop offset=".42" stop-color="#04301f"/><stop offset="1" stop-color="#1d6c45"/></linearGradient>
+  <linearGradient id="g-wave" x1="0" x2="1"><stop stop-color="#052a1d"/><stop offset=".6" stop-color="#0a3f28"/><stop offset="1" stop-color="#12573a"/></linearGradient>
+</defs></svg>
+<main id="main">
+<section class="relative isolate overflow-hidden bg-deep pb-14 text-white xl:pb-24">
+  {{ img('hero-bg', 2048, 1184, 'Trạm PEACE giữa công viên thành phố', 'absolute inset-x-0 top-[330px] -z-20 h-[430px] w-full object-cover object-[84%_0%] max-xl:[mask-image:linear-gradient(transparent,#000_30%,#000_75%,transparent)] md:h-[540px] xl:inset-0 xl:h-full xl:object-right-top', lazy=false) }}
+  <div class="absolute inset-0 -z-10 max-xl:hidden xl:bg-gradient-to-r xl:from-[#06161b]/85 xl:via-[#06161b]/45 xl:via-40% xl:to-transparent xl:to-65%"></div>
+  <header class="khung flex min-h-20 items-center gap-2.5 sm:gap-4 xl:min-h-24 xl:pl-[clamp(20px,6.4vw,92px)]">
+    {{ logo('text-xl xl:text-[23px]') }}
+    <nav class="ml-[5%] hidden gap-8 font-medium whitespace-nowrap xl:flex" aria-label="Chính">
+      <a href="{{ url_for('main.home') }}" aria-current="page" class="relative py-3 after:absolute after:inset-x-0 after:bottom-1 after:h-0.5 after:rounded after:bg-lime">Trang chủ</a>
+      {% for t, h in [('Cách dùng', '#cach-dung'), ('Giá đổi', '#gia'), ('Demo 3D', url_for('main.areas')), ('Demo thực tế', url_for('camera.page'))] %}<a href="{{ h }}" class="py-3 hover:text-lime">{{ t }}</a>{% endfor %}
+    </nav>
+    <a href="{{ url_for('user.page') }}" class="ml-auto inline-flex min-h-11 items-center gap-2 rounded-full bg-[#082a24] px-3.5 font-semibold whitespace-nowrap ring-1 ring-white/25 hover:bg-moss sm:px-5">{{ solid('leaf', 'size-4.5 max-sm:hidden') }}<span>Đăng nhập</span><span class="max-sm:hidden">{{ arrow() }}</span></a>
+    <span data-lang-pick></span>
+  </header>
+  <div class="khung pt-10 xl:pt-16 xl:pl-[clamp(20px,6.4vw,92px)]">
+    <h1 class="text-[clamp(36px,4.7vw,68px)]/[1.08]"><span class="block">Đổi chai nhựa,</span><span>Lan tỏa</span> <span class="relative whitespace-nowrap text-lime"><span>sống xanh</span><svg class="absolute -top-[.18em] left-full ml-[.04em] size-[.74em]" viewBox="0 0 40 40" fill="#8fea78" aria-hidden="true"><path d="M38 4C23 5 15 12 16 25c14 1 22-7 22-21ZM5 4c6 3 8 8 5 14C4 15 2 10 5 4ZM13 30c5-2 10 0 13 5-6 3-11 1-13-5Z"/></svg></span></h1>
+    <p class="mt-5 max-w-[42ch] text-[clamp(17px,1.5vw,21px)]/[1.55] text-pretty">Bỏ chai nhựa, lon nhôm vào trạm PEACE. Máy tự nhận diện, đếm và trả tiền ngay.</p>
+    <div class="mt-8 flex flex-wrap items-center gap-4 xl:gap-7">
+      <a href="{{ url_for('main.areas') }}" class="inline-flex min-h-15 items-center gap-3 rounded-full bg-gradient-to-b from-[#1f8a3b] to-[#278a35] px-8 text-lg font-semibold shadow-[0_0_26px_-4px_#63dd5b] ring-2 ring-[#6fe063]/70 hover:from-[#1a7533] hover:to-[#1f7a2d] sm:text-xl"><span>Dùng thử trạm 3D</span>{{ arrow('size-6') }}</a>
+      <a href="{{ url_for('main.scene', slug=tour_slug, xem=1) }}" class="inline-flex min-h-15 items-center gap-4 rounded-full bg-[#06161b]/45 pr-7 text-lg font-medium ring-1 ring-white/25 backdrop-blur-sm hover:bg-[#06161b]/70 sm:text-xl"><span class="grid size-15 place-items-center rounded-full bg-white/12 ring-1 ring-white/30"><svg class="size-7" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#fff"/><path d="m9.500 7.500 7 4.500-7 4.500z" fill="#12663a"/></svg></span><span>Xem máy hoạt động</span></a>
+    </div>
   </div>
+  <div class="khung mt-56 md:mt-90 xl:mt-[clamp(100px,calc(39.6vw-470px),300px)]"><ul aria-label="Bốn cách nhận" class="grid gap-y-6 rounded-[26px] bg-white/80 p-6 text-night ring-1 ring-white/50 backdrop-blur-md sm:grid-cols-2 sm:gap-x-6 xl:grid-cols-4 xl:gap-x-0 xl:px-3 xl:py-7">
+    {% for i, t, m in [('wallet', 'Cộng vào tài khoản', 'Để dành, rút khi cần'), ('bank', 'Chuyển về ngân hàng', 'Nhập số tài khoản tại trạm'), ('ticket', 'In voucher mua hàng', 'Dùng ở cửa hàng liên kết'), ('heart', 'Góp từ thiện', 'Trên màn hình hoặc ở lỗ từ thiện')] %}
+    <li class="flex items-center gap-4 border-forest/35 xl:px-5 xl:not-last:border-r">{{ solid(i, 'size-12') }}<p class="text-[15px] leading-snug text-pretty"><b class="block text-[16.5px] font-semibold">{{ t }}</b><span>{{ m }}</span></p></li>{% endfor %}</ul></div>
+  <svg class="absolute inset-x-0 -bottom-px -z-10 h-16 w-full xl:h-28" viewBox="0 0 1440 112" preserveAspectRatio="none" fill="#f7f9fb" aria-hidden="true"><path d="M0 92C110 34 250 20 470 24c330 6 620 56 970 34v54H0Z"/></svg>
 </section>
 
-<nav class="doors" aria-label="Chọn nơi muốn vào">
-  {% for d in doors %}
-  <a class="door" href="{{ d.url }}">
-    <span class="door-pic">
-      {% if d.icon in photos %}{{ ic.photo(photos[d.icon], 1000, 750, lazy=false) }}
-      {% else %}<svg viewBox="130 130 940 705" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="{{ url_for('static', filename='ui/img/chai-lon.webp') }}" width="1200" height="900"/>
-        <g class="b"><rect x="131" y="267" width="219" height="417"/><text x="141" y="255">Chai</text><rect x="541" y="372" width="119" height="308"/><text x="551" y="360">Chai</text><rect x="841" y="338" width="172" height="339"/><text x="851" y="326">Chai</text></g>
-        <g class="c"><rect x="362" y="513" width="112" height="180"/><text x="372" y="501">Lon</text><rect x="715" y="475" width="112" height="222"/><text x="725" y="463">Lon</text></g></svg>{% endif %}
-    </span>
-    <span class="door-text"><span class="door-name">{{ d.name }}</span>{{ ic.icon('arrow') }}
-      <span class="door-note">{{ d.note }}</span></span>
-  </a>
-  {% endfor %}
-</nav>
-
-<section class="how" id="cach-dung" aria-labelledby="h-how">
-  <h2 id="h-how">Cách dùng trạm</h2>
-  <ol>
-    <li>{{ ic.photo('buoc-1', 1000, 750) }}<h3>Nhập số điện thoại</h3><p>Nhập ngay trên màn hình của trạm.</p></li>
-    <li>{{ ic.photo('buoc-2', 1000, 750) }}<h3>Bỏ chai, lon vào khay</h3><p>Đóng cửa lại, máy quét và đếm từng món. Vật khác được trả lại cho bạn.</p></li>
-    <li>{{ ic.photo('peace-mart', 1100, 825) }}<h3>Chọn cách nhận</h3><p>Nhận tiền, in voucher mua hàng hoặc góp vào quỹ từ thiện.</p></li>
-  </ol>
-  <ul class="ways" aria-label="Bốn cách nhận">
-    <li class="w-green">{{ ic.pic('wallet') }}<b>Cộng vào tài khoản</b><span>Để dành, rút khi cần</span></li>
-    <li class="w-white">{{ ic.pic('bank') }}<b>Chuyển về ngân hàng</b><span>Nhập số tài khoản tại trạm</span></li>
-    <li class="w-sea">{{ ic.pic('ticket') }}<b>In voucher mua hàng</b><span>Dùng ở cửa hàng liên kết</span></li>
-    <li class="w-coral">{{ ic.pic('heart') }}<b>Góp từ thiện</b><span>Chọn trên màn hình, hoặc bỏ thẳng vào lỗ từ thiện</span></li>
-  </ul>
+<section id="cach-dung" class="relative scroll-mt-4 bg-gradient-to-b from-[#f7f9fb] to-fog"><div class="khung grid gap-x-8 gap-y-10 pt-8 pb-24 xl:grid-cols-[1fr_2.15fr] xl:pb-16">
+  <div class="relative z-10 xl:pt-6">{{ eyebrow('Cách dùng') }}
+    <h2 class="mt-3 text-[clamp(30px,2.75vw,40px)]">Chỉ với 3 bước đơn giản</h2>
+    <p class="mt-4 max-w-[30ch] text-xl/[1.5]">Làm ngay trên màn hình của trạm, không cần cài ứng dụng.</p>
+    <a href="{{ url_for('main.areas') }}" class="mt-8 inline-flex min-h-12.5 items-center gap-2.5 rounded-full bg-gradient-to-r from-[#0b3d2c] to-moss px-7 text-[17px] font-semibold text-white shadow-lg shadow-[#0b3d2c]/25 hover:to-[#0b3d2c]"><span>Xem trên bản đồ</span>{{ arrow() }}</a></div>
+  <ol class="grid gap-6 md:grid-cols-[1fr_auto_1fr_auto_1fr] md:gap-4 xl:gap-5">{% for t, a, alt, m in [
+      ('Nhập số điện thoại', 'buoc-1-dien-thoai', 'Hai tay cầm điện thoại', 'Nhập ngay trên màn hình của trạm.'),
+      ('Bỏ chai, lon vào khay', 'buoc-2-bo-chai', 'Tay đưa chai nhựa vào máy', 'Máy quét và đếm từng món. Vật khác được trả lại cho bạn.'),
+      ('Chọn cách nhận', 'buoc-3-nhan', 'Hộp trắng thắt nơ xanh', 'Nhận tiền, in voucher mua hàng hoặc góp vào quỹ từ thiện.')] %}
+    <li class="rounded-[26px] bg-white/70 px-3.5 pb-6 text-center shadow-[0_14px_34px_-18px_rgb(13_40_46/.45)] ring-2 ring-white"><b class="mx-auto grid size-9.5 place-items-center rounded-full bg-gradient-to-br from-forest text-xl font-semibold text-white {{ 'to-[#3b9440]' if loop.index == 2 else 'to-[#07402d]' }}">{{ loop.index }}</b>
+      <h3 class="mt-2.5 mb-4 grid min-h-[2.3em] place-items-center text-[21px] font-semibold md:max-xl:min-h-[2.3em]">{{ t }}</h3>{{ img(a, 468, 345, alt, 'aspect-[4/3] w-full rounded-2xl object-cover') }}<p class="mt-4 text-[16px]/[1.45] text-pretty">{{ m }}</p></li>
+    {% if not loop.last %}<li aria-hidden="true" class="self-center justify-self-center text-forest max-md:rotate-90">{{ arrow('size-7') }}</li>{% endif %}{% endfor %}</ol></div>
+  {{ img('la-roi', 396, 267, '', 'pointer-events-none absolute -bottom-1 left-[15%] w-36 xl:w-46') }}
 </section>
 
-<section class="prices" id="gia" aria-labelledby="h-price">
-  <div class="price-head"><h2 id="h-price">Giá đổi hiện tại</h2>
-    <p>10 chai và 10 lon đổi được <b class="num">{{ vnd(10 * price_bottle + 10 * price_can) }}</b></p></div>
-  <dl>
-    <div>{{ ic.pic('bottle') }}<dt>Chai nhựa</dt><dd class="num">{{ vnd(price_bottle) }}<small>/ chai</small></dd></div>
-    <div>{{ ic.pic('can') }}<dt>Lon nhôm</dt><dd class="num">{{ vnd(price_can) }}<small>/ lon</small></dd></div>
-  </dl>
+<div class="bg-gradient-to-b from-fog to-[#dbe8f5] px-3 sm:px-[2.1vw]"><section id="gia" class="relative isolate z-10 mx-auto max-w-[1500px] scroll-mt-4 rounded-[36px] bg-gradient-to-r from-deep via-[#04301f] to-[#1d6c45] xl:bg-none">
+  <svg class="absolute inset-0 -z-10 size-full drop-shadow-xl max-xl:hidden" viewBox="0 0 1380 366" preserveAspectRatio="none" fill="url(#g-panel)" aria-hidden="true"><path d="M44 2C330-2 520 14 760 14S1180 4 1336 8q44 2 44 44v260q0 42-44 42c-240-6-420-8-640-4S240 366 44 364Q0 364 0 320V46Q0 4 44 2Z"/></svg>
+  <div class="grid gap-x-10 gap-y-9 px-5 py-10 text-white sm:px-8 xl:grid-cols-[1fr_2.5fr] xl:items-center xl:py-13 xl:pr-12 xl:pl-9">
+    <div><p class="font-semibold text-[#a7ee8a] uppercase">Giá đổi hiện tại</p>
+      <h2 class="mt-3 text-[clamp(32px,3vw,43px)]">Bao nhiêu chai, bấy nhiêu tiền</h2>
+      <p class="mt-4 max-w-[34ch] text-[17px]/[1.5] text-white/90">Chọn số chai, lon bạn đang có để biết trước số tiền nhận được.</p></div>
+    <form id="calc" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.25fr]" aria-label="Tính tiền nhận được">
+      {% for id, ten, don_vi, gia in [('chai', 'Chai nhựa', 'chai', price_bottle), ('lon', 'Lon nhôm', 'lon', price_can)] %}
+      <div class="overflow-hidden rounded-[22px] bg-gradient-to-b from-[#f3f6f9] to-white text-night">{{ img(id, 393, 336, ten, 'h-40 w-full object-contain mix-blend-multiply [mask-image:linear-gradient(90deg,transparent_16%,#000_36%,#000_64%,transparent_84%)]') }}
+        <div class="px-5 pt-2 pb-5"><label for="n-{{ id }}" class="block"><span class="font-medium">{{ ten }}</span><b class="block text-[clamp(26px,2.1vw,31px)]/tight font-bold tracking-tight whitespace-nowrap"><span>{{ vnd(gia) }}</span> <small class="text-base font-normal tracking-normal">/ {{ don_vi }}</small></b></label>
+          <div class="mt-3 flex items-center justify-between rounded-full bg-fog p-1"><button type="button" data-step="-1" aria-label="Bớt 1 {{ don_vi }}" class="grid size-11 shrink-0 place-items-center rounded-full bg-white text-2xl font-semibold hover:bg-[#dff3e5]">−</button><input id="n-{{ id }}" data-price="{{ gia }}" value="10" inputmode="numeric" maxlength="3" autocomplete="off" class="h-11 w-full min-w-0 rounded-full bg-transparent text-center text-xl font-bold tabular-nums"><button type="button" data-step="1" aria-label="Thêm 1 {{ don_vi }}" class="grid size-11 shrink-0 place-items-center rounded-full bg-forest text-2xl font-semibold text-white hover:bg-fresh">+</button></div></div></div>{% endfor %}
+      <div class="flex flex-col justify-between gap-6 rounded-[22px] bg-white/10 p-6 ring-1 ring-white/20 sm:max-lg:col-span-2"><p><span class="text-lg">Bạn nhận được</span><output id="sum" for="n-chai n-lon" class="mt-1 block text-[clamp(40px,3.5vw,52px)]/tight font-bold tracking-tight whitespace-nowrap text-lime tabular-nums">{{ vnd(10 * price_bottle + 10 * price_can) }}</output><span class="mt-2 block text-[15px] text-white/85">Số tiền cuối cùng tính theo số máy đếm tại trạm.</span></p>
+        <a href="{{ url_for('main.areas') }}" class="inline-flex min-h-12.5 items-center justify-center gap-2.5 rounded-full bg-white px-6 font-semibold text-night hover:bg-[#dff3e5]"><span>Tìm trạm gần bạn</span>{{ arrow() }}</a></div>
+    </form></div></section></div>
+
+<section class="relative isolate -mt-12 overflow-hidden pt-12">
+  {{ img('thanh-pho-ho', 2048, 536, '', 'absolute inset-x-0 top-0 -z-20 h-[calc(100%-8px)] w-full object-cover object-[80%_100%] xl:h-[calc(100%-44px)]') }}
+  <div class="absolute inset-0 -z-10 bg-gradient-to-b from-white/85 via-white/55 to-transparent xl:bg-gradient-to-r xl:from-white/80 xl:via-white/30 xl:via-45% xl:to-transparent xl:to-65%"></div>
+  <div class="absolute inset-x-0 top-0 -z-10 h-40 bg-gradient-to-b from-[#dbe8f5] to-transparent"></div>
+  <div class="khung grid gap-x-12 gap-y-9 pt-16 pb-68 xl:grid-cols-[1fr_1.45fr] xl:pr-[11%] xl:pb-52">
+    <div>{{ eyebrow('Cùng PEACE kiến tạo tương lai xanh') }}
+      <h2 class="mt-3 text-[clamp(36px,3.5vw,50px)]/[1.04]"><span class="block">Hành động nhỏ</span><span class="block">Thay đổi lớn</span></h2>
+      <p class="mt-4 max-w-[36ch] text-[19px]/[1.48] text-pretty">Số chai, lon các trạm PEACE đã nhận tính đến lúc này.</p>
+      <a href="{{ url_for('camera.page') }}" class="mt-4 inline-flex min-h-11 items-center gap-2 font-semibold underline underline-offset-4 hover:text-forest"><span>Thử nhận diện bằng camera</span>{{ arrow() }}</a></div>
+    <ul class="grid gap-3.5 self-start sm:grid-cols-3">{% for i, n, t in [('bottle', bottles, 'Chai nhựa đã thu gom'), ('can', cans, 'Lon nhôm đã thu gom'), ('pin', stations, 'Trạm đang hoạt động')] %}
+      <li class="rounded-[24px] bg-white/65 px-3 pt-5 pb-6 text-center shadow-[0_14px_34px_-20px_rgb(13_40_46/.5)] ring-1 ring-white/70 backdrop-blur-md">{{ solid(i, 'mx-auto size-13') }}<b class="mt-1 block text-[clamp(28px,2.5vw,36px)]/tight font-bold tracking-tight text-forest tabular-nums">{{ so(n) }}</b><span>{{ t }}</span></li>{% endfor %}</ul></div>
 </section>
 
-<section class="beach" id="tram" aria-labelledby="h-st">
-  {{ ic.photo('bai-bien', 2200, 1008, 'Ba trạm PEACE đứng dọc bãi biển trong bản mô phỏng 3D', 'beach-img') }}
-  <div class="beach-card">
-    <h2 id="h-st">Các trạm đang hoạt động</h2>
-    <ul id="stations" aria-live="polite"><li class="muted">Đang tải…</li></ul>
-    <a class="btn btn-main" href="{{ url_for('main.areas') }}">Xem trên bản đồ</a>
-  </div>
+<section class="relative isolate z-10 -mt-34 text-white xl:-mt-28">
+  <svg class="absolute inset-0 -z-20 size-full" viewBox="0 0 1440 210" preserveAspectRatio="none" aria-hidden="true"><path d="M0 30C190 62 340 34 560 44s330 34 560 18S1360 18 1440 0v210H0Z" fill="url(#g-wave)"/><path d="M0 30C190 62 340 34 560 44s330 34 560 18S1360 18 1440 0" fill="none" stroke="#b9f5a5" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
+  {{ img('la-goc', 555, 438, '', 'pointer-events-none absolute bottom-0 left-0 -z-10 w-40 max-sm:opacity-60 xl:w-64') }}
+  <div class="khung flex flex-col items-center gap-x-9 gap-y-5 pt-28 pb-12 max-xl:text-center xl:flex-row xl:pt-20 xl:pb-10 xl:pl-[17.5%]">{{ logo('text-[31px]') }}
+    <p class="border-white/25 text-[21px] xl:border-l xl:py-3 xl:pl-9">Cùng PEACE vì một Việt Nam xanh hơn</p>
+    <a href="{{ url_for('user.page') }}" class="inline-flex min-h-14.5 items-center gap-3 rounded-full bg-[#a6f587] px-8 text-xl font-semibold whitespace-nowrap text-[#0b3d2c] shadow-[0_0_30px_-4px_#7be66a] hover:bg-[#c1ffa8] xl:mr-12 xl:ml-auto"><span>Đăng nhập</span>{{ arrow('size-5.5') }}</a></div>
 </section>
+</main>
+<footer class="bg-night text-white"><div class="khung flex flex-wrap items-center gap-x-10 gap-y-5 py-9">{{ logo('text-[22px]') }}
+  <nav class="flex flex-wrap gap-x-7 text-[15px] xl:border-l xl:border-white/15 xl:py-2 xl:pl-9 [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_a:hover]:text-lime" aria-label="Chọn nơi muốn vào">{% for d in doors %}<a class="door" href="{{ d.url }}" title="{{ d.note }}"><span class="door-name">{{ d.name }}</span></a>{% endfor %}</nav>
+  <p class="max-w-[52ch] text-sm text-white/75 xl:ml-auto xl:text-right">Bản demo: tiền và voucher trong hệ thống là mô phỏng.</p></div></footer>
 <script type="module" src="{{ url_for('static', filename='ui/home.js') }}"></script>
 {% endblock %}

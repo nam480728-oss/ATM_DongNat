@@ -183,7 +183,7 @@
 
   // ô chuyển ngôn ngữ: <span data-lang-pick></span> đặt ở góc trên của trang
   const css = document.createElement('style');
-  css.textContent = `[data-lang-pick]{display:inline-flex;flex:none;border:1.5px solid #15803d;border-radius:9px;overflow:hidden;background:#fff}
+  css.textContent = `[data-lang-pick]{display:inline-flex;flex:none;border:1.5px solid #15803d;border-radius:99px;overflow:hidden;background:#fff}
 [data-lang-pick] button{min-width:40px;min-height:34px;padding:0 9px;border:0;margin:0;background:none;color:#14532d;font:700 14px/1 "Be Vietnam Pro",sans-serif;cursor:pointer}
 [data-lang-pick] button[aria-pressed=true]{background:#15803d;color:#fff}
 [data-lang-pick] button:focus-visible{outline:3px solid #86efac;outline-offset:-3px}`;

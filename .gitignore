@@ -38,3 +38,13 @@ backups/
 
 # File nén toàn bộ dữ liệu train (~13 GB)
 models.rar
+
+# Hồ sơ cuộc thi, tài liệu Word/PDF (không đưa lên repo)
+ho_so_du_thi/
+*.docx
+*.pdf
+.superpowers/
+docs/superpowers/
+
+# Node (Tailwind CLI)
+node_modules/

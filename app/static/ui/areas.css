@@ -1,30 +1,30 @@
 /* Demo 3D: chọn khu. Danh sách bên trái, bản đồ tràn hết phần còn lại */
-.pick { display: grid; grid-template-columns: minmax(420px, 40%) 1fr; min-height: calc(100vh - 76px); }
+.pick { background: linear-gradient(180deg, #f7f9fb, #e6ebf0); display: grid; grid-template-columns: minmax(420px, 40%) 1fr; min-height: calc(100vh - 76px); }
 .places { padding: clamp(16px, 2vw, 36px) clamp(18px, 2.6vw, 48px) clamp(28px, 3vw, 52px) var(--pad); }
-.pick h1 { font-size: clamp(28px, 2.7vw, 44px); font-weight: 800; letter-spacing: -.025em; }
-.place { margin-top: 20px; border-radius: 28px; overflow: hidden; background: var(--sea); color: #fff; }
+.pick h1 { font-size: clamp(28px, 2.7vw, 44px); font-weight: 700; letter-spacing: -.025em; }
+.place { margin-top: 20px; border-radius: 32px; overflow: hidden; background: var(--panel); color: #fff; box-shadow: var(--lift); }
 .place-img { display: block; overflow: hidden; background: var(--sea-bg); }
 .place-img img { width: 100%; height: auto; aspect-ratio: 16 / 8; object-fit: cover; transition: transform .5s cubic-bezier(.2, .7, .2, 1); }
 .place:hover .place-img img { transform: scale(1.03); }
 .place-text { padding: clamp(18px, 1.8vw, 30px); }
-.place h2 { font-size: clamp(22px, 1.8vw, 30px); font-weight: 800; color: #fff; }
-.place p { margin-top: 4px; color: #e4f5fa; }
+.place h2 { font-size: clamp(22px, 1.8vw, 30px); font-weight: 700; color: #fff; }
+.place p { margin-top: 4px; color: #d9ebe3; }
 .sts { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; padding: 0; list-style: none; font-size: 15px; }
 .sts li { display: flex; align-items: center; gap: 6px; white-space: nowrap; padding: 6px 13px 6px 9px; border-radius: 99px; background: #fff; color: var(--ink); }
 .sts .ic { width: 18px; height: 18px; color: var(--green); } .sts .lv-high .ic { color: #b96f00; } .sts .lv-full .ic { color: var(--red); }
 .acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
 .acts .btn { white-space: nowrap; }
-.btn-ghost { border-color: rgb(255 255 255 / .65); color: #fff; } .btn-ghost:hover { background: #fff; border-color: #fff; color: var(--sea); }
+.btn-ghost { border-color: rgb(255 255 255 / .65); color: #fff; } .btn-ghost:hover { background: #fff; border-color: #fff; color: var(--pine); }
 .place .none { margin-top: 14px; padding: 10px 14px; border-radius: 12px; background: var(--sun-bg); color: var(--sun-ink); }
-.later-h { margin-top: 34px; font-size: 22px; font-weight: 800; }
+.later-h { margin-top: 34px; font-size: 22px; font-weight: 700; }
 .later { margin: 14px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, 1fr); gap: 22px 18px; }
 .later li { display: grid; align-content: start; }
-.later img { width: 100%; height: auto; border-radius: 18px; }
+.later img { width: 100%; height: auto; border-radius: 24px; box-shadow: var(--lift); }
 .later b { margin-top: 10px; font-size: 17px; line-height: 1.3; }
 .later span { color: var(--muted); font-size: 15px; line-height: 1.45; }
 .where { position: sticky; top: 0; height: 100vh; min-height: 420px; }
 #map { position: absolute; inset: 0; background: var(--sea-bg); z-index: 0; font-family: var(--font); }
-.where > p { position: absolute; right: 16px; top: 16px; z-index: 1; max-width: min(380px, calc(100% - 80px)); padding: 12px 18px; border-radius: 14px; background: #fff; font-size: 14px; line-height: 1.45; color: var(--ink); box-shadow: 0 4px 18px rgb(12 58 36 / .2); }
+.where > p { position: absolute; right: 16px; top: 16px; z-index: 1; max-width: min(380px, calc(100% - 80px)); padding: 12px 18px; border-radius: 18px; background: #fff; font-size: 14px; line-height: 1.45; color: var(--ink); box-shadow: 0 4px 18px rgb(12 58 36 / .2); }
 .where > .map-off { position: static; margin: 24px; max-width: none; background: var(--sun-bg); color: var(--sun-ink); font-size: 16px; box-shadow: none; }
 
 /* ghim: khu vào được = chấm xanh đặc, khu sắp có = vòng xám */
@@ -33,7 +33,7 @@
 .spot span { position: absolute; top: 50%; transform: translateY(-50%); padding: 4px 11px; border-radius: 10px; background: #fff; color: var(--ink); font: 600 14px/1.35 var(--font); white-space: nowrap; box-shadow: 0 1px 4px rgb(0 0 0 / .28); }
 .spot small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
 .spot.right span { left: 30px; } .spot.left span { right: 30px; }
-.spot.on span { background: var(--green); color: #fff; font-weight: 700; font-size: 17px; left: 34px; padding: 7px 15px; }
+.spot.on span { background: var(--green); color: #fff; font-weight: 700; font-size: 17px; left: 34px; padding: 7px 15px; border-radius: 99px; }
 .spot.on span::before { content: ""; position: absolute; top: 0; bottom: 0; right: 100%; width: 34px; }      /* bấm vào khe giữa chấm và nhãn vẫn ăn */
 .spot.on:hover span { background: var(--pine); }
 
