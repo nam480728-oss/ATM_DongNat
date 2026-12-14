@@ -80,11 +80,11 @@ Sao lưu CSDL trước khi nâng cấp: `python tools/backup_db.py` (file .sql t
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|
 | `DETECTOR` | `mock` | bộ nhận diện cho **ảnh chụp thật** (`/api/scan`): `yolo` = model thật, `mock` = không dùng model. Demo 3D luôn dùng giả lập, không phụ thuộc mục này |
-| `MODEL_PATH` | `models/model/best.pt` | model đang dùng (YOLO11s lần 3) |
-| `CONF_BOTTLE_CAN` / `CONF_OTHER` | `0.85` / `0.80` | ngưỡng tin cậy chai/lon và rác (chọn trên tập val, xem `models/model/MODEL_CARD.md`) |
+| `MODEL_PATH` | `models/model/best.pt` | model đang dùng (YOLO11s, train 14/12/2026) |
+| `CONF_BOTTLE_CAN` / `CONF_OTHER` | `0.5` / `0.5` | ngưỡng tin cậy chai/lon và rác (chọn trên tập val, xem `models/model/MODEL_CARD.md`) |
 | `YOLO_IMGSZ` | `1280` | cỡ ảnh đưa vào model khi quét cả khay |
 | `CAMERA_MODEL_PATH` | như `MODEL_PATH` | model của trang **Demo thực tế**, luôn chạy thật. Train xong model mới chỉ cần đổi dòng này |
-| `CAMERA_CONF_BOTTLE_CAN` / `CAMERA_CONF_OTHER` | `0.6` / `0.3` | ngưỡng của Demo thực tế |
+| `CAMERA_CONF_BOTTLE_CAN` / `CAMERA_CONF_OTHER` | `0.5` / `0.5` | ngưỡng của Demo thực tế |
 | `CAMERA_IMGSZ` | `640` | cỡ ảnh đưa vào model ở Demo thực tế |
 | `BG_CHECK` | `1` | so nền khay: vùng có vật mà model không khoanh → vật lạ → báo động |
 
@@ -223,7 +223,7 @@ app/
 models/
   chup_data.html          Chụp 162 ảnh khay để train lại (bấm đúp để mở), lưu vào data_tu_chup/
   scripts/                Down_data/ (tải) · Xu_Ly_Du_Lieu/ (xử lý cũ) · Data_Final/ (data mới) · Train/ (train, đánh giá) · test.py · test_came.py
-  model/                  best.pt, best.onnx, MODEL_CARD.md, y11s_1119_02/ (biểu đồ, báo cáo đánh giá)
+  model/                  best.pt, best.onnx, MODEL_CARD.md, y11s_1214_01/ (biểu đồ, báo cáo đánh giá)
   report.md               Báo cáo model
 database/schema.sql       Tạo bảng MySQL
 tests/                    pytest (SQLite in-memory, không đụng atm_db)

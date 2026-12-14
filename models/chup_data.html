@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chụp ảnh khay để train</title>
+<!--
+  Chụp 162 ảnh khay theo mục 4 của plan_train_lai.md. Mở bằng Chrome hoặc Edge trên máy tính, không cần chạy server.
+  Ảnh lưu thẳng vào models/data_tu_chup, thư mục con tự tạo:
+    khay_trong/1_giong_luc_demo/               train/T1_mot_chai/chai_1/
+    train/T5_du_ba_loai/2chai_2lon_1khac/      cham/C1_mot_mon/lon_6/
+  danh_sach.json ở gốc thư mục ghi từng ảnh: mã, món, kiểu đặt, số chai / lon / vật khác, giờ chụp.
+-->
+<style>
+:root { --pine: #0c3a24; --green: #15803d; --green-dark: #14532d; --leaf: #22c55e; --green-bg: #dcf3e3; --mist: #edf5f0; --line: #d3e3d9; --ink: #14231a; --muted: #4c5f54;
+  --sea: #0b7593; --sea-bg: #def2f8; --sun: #ffc53d; --sun-bg: #fff1cc; --coral-bg: #ffe6de; --red: #b91c1c; --red-bg: #fdecec; --font: "Be Vietnam Pro", "Segoe UI", Arial, sans-serif; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { display: grid; grid-template-columns: 300px minmax(0, 1fr) 400px; grid-template-rows: 100vh; font: 16px/1.5 var(--font); color: var(--ink); background: #fff; font-variant-numeric: tabular-nums; }
+h1, h2, h3, p { margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid #5cc0de; outline-offset: 2px; }
+[hidden] { display: none !important; }
+.muted { color: var(--muted); }
+.btn { min-height: 52px; padding: 0 24px; border: 0; border-radius: 14px; background: var(--green); color: #fff; font-weight: 700; }
+.btn:hover { background: var(--green-dark); }
+.btn.line { background: #fff; color: var(--green); box-shadow: inset 0 0 0 2px var(--line); }
+.btn.line:hover { background: var(--green-bg); }
+.btn.sun { background: var(--sun); color: var(--pine); }
+.btn.sun:hover { background: #ffd876; }
+.btn[disabled] { opacity: .5; pointer-events: none; }
+kbd { margin-left: 10px; padding: 2px 8px; border-radius: 6px; background: rgb(0 0 0 / .14); font: 600 13px var(--font); }
+
+/* cột trái: danh sách mã */
+.rail { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #35674c transparent; background: var(--pine); color: #e6f4ea; padding: 20px 0 20px 14px; }
+.rail h1 { font-size: 20px; line-height: 1.3; padding-right: 14px; }
+.total { margin: 12px 14px 8px 0; font-size: 15px; }
+.total b { font-size: 30px; line-height: 1.2; }
+.prog { height: 8px; border-radius: 8px; background: rgb(255 255 255 / .18); overflow: hidden; }
+.prog i { display: block; height: 100%; border-radius: 8px; background: var(--sun); }
+.rail h2 { margin: 16px 0 4px; font-size: 14px; color: #a9cdb7; }
+.code { display: grid; grid-template-columns: 34px 1fr auto; gap: 8px; align-items: center; width: 100%; padding: 6px 12px 6px 10px; border: 0; border-radius: 12px 0 0 12px; background: none; text-align: left; font-size: 15px; line-height: 1.3; }
+.code:hover { background: rgb(255 255 255 / .1); }
+.code b { font-weight: 800; color: var(--sun); }
+.code[aria-current] { background: #fff; color: var(--ink); font-weight: 600; }
+.code[aria-current] b { color: var(--sea); }
+.code.done i { color: #7ddf9f; }
+.code[aria-current].done i { color: var(--green); }
+.code i { font-style: normal; font-weight: 600; font-size: 14px; }
+
+/* giữa: camera */
+.mid { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; min-width: 0; background: #08271a; }
+.top { display: flex; align-items: center; gap: 12px; padding: 10px 20px; background: #fff; font-size: 15px; }
+.top label { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.top select { min-height: 42px; max-width: 320px; padding: 0 10px; border: 1.5px solid #c6d8cc; border-radius: 10px; background: #fff; }
+.top > * { flex: none; }
+.top .where { flex: 0 1 auto; min-width: 0; margin-left: auto; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stage { position: relative; min-height: 0; overflow: hidden; }
+.stage video, .stage canvas, .stage > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.msg { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; text-align: center; color: #e6f4ea; font-size: 18px; }
+.msg h2 { font-size: 30px; line-height: 1.25; color: #fff; }
+.msg p { max-width: 54ch; }
+.msg code { color: var(--sun); font: 600 16px Consolas, monospace; }
+.flag { position: absolute; left: 18px; top: 18px; max-width: calc(100% - 36px); padding: 8px 16px; border-radius: 10px; background: #fff; color: var(--green-dark); font-weight: 600; }
+.flag.warn { background: var(--sun); color: var(--pine); }
+.flag.bad { background: var(--red); color: #fff; }
+.acts { display: flex; justify-content: center; align-items: center; gap: 14px; min-height: 92px; padding: 14px 20px; background: var(--pine); }
+.acts .btn { min-height: 60px; min-width: 190px; font-size: 18px; }
+
+/* cột phải: ảnh cần chụp */
+.side { overflow-y: auto; scrollbar-width: thin; padding: 22px 24px; display: flex; flex-direction: column; gap: 18px; }
+.side .sub { color: var(--sea); font-weight: 700; font-size: 15px; }
+.side h2 { font-size: 30px; line-height: 1.2; letter-spacing: -.02em; font-weight: 800; color: var(--pine); }
+.side h2 + p { margin-top: 8px; font-size: 17px; }
+.late { padding: 12px 16px; border-radius: 14px; background: var(--sun-bg); font-size: 15px; }
+.field { display: grid; gap: 6px; font-weight: 600; }
+.field input { min-height: 50px; padding: 0 14px; border: 1.5px solid #bfd3c6; border-radius: 12px; }
+.field small { font-weight: 400; color: var(--muted); }
+.field small.bad { color: var(--red); font-weight: 600; }
+.counts { display: grid; gap: 8px; }
+.count { display: grid; grid-template-columns: 1fr 48px 44px 48px; align-items: center; padding: 8px 10px 8px 18px; border-radius: 16px; font-weight: 600; }
+.count:nth-child(1) { background: var(--sea-bg); } .count:nth-child(2) { background: var(--green-bg); } .count:nth-child(3) { background: var(--coral-bg); }
+.count button { width: 48px; height: 48px; border: 0; border-radius: 12px; background: #fff; font-size: 24px; line-height: 1; }
+.count button:hover { background: var(--mist); }
+.count button[disabled] { opacity: .35; pointer-events: none; }
+.count b { text-align: center; font-size: 26px; }
+.side h3 { font-size: 16px; display: flex; justify-content: space-between; }
+.slots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 10px; }
+.slot { position: relative; aspect-ratio: 4 / 3; padding: 0; border: 0; border-radius: 10px; background: var(--mist); color: var(--muted); font-weight: 700; overflow: hidden; }
+.slot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.slot[aria-current] { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--sea); }
+.slot.ok span { position: absolute; left: 0; bottom: 0; padding: 0 7px; border-radius: 0 8px 0 0; background: var(--green); color: #fff; font-size: 13px; }
+details { margin-top: auto; padding: 4px 16px; border-radius: 14px; background: var(--mist); font-size: 15px; }
+summary { padding: 8px 0; font-weight: 600; color: var(--green); cursor: pointer; }
+details ul { margin: 0 0 12px; padding-left: 20px; }
+@media (max-width: 1250px) { body { grid-template-columns: 250px minmax(0, 1fr) 330px; } .side { padding: 18px; } .side h2 { font-size: 25px; } .acts .btn { min-width: 0; } .top .where { display: none; } }
+@media (max-width: 860px) { body { display: block; height: auto; } .mid { height: 80vh; } .rail { max-height: 40vh; } }
+</style>
+</head>
+<body>
+<nav class="rail" aria-label="Các loại ảnh cần chụp"><h1>Chụp ảnh khay để train</h1><div id="codes"></div></nav>
+
+<main class="mid">
+  <div class="top"><label>Camera<select id="cams" disabled><option>Chưa bật</option></select></label><span id="size" class="muted"></span><span class="where" id="where"></span></div>
+  <div class="stage">
+    <video id="video" playsinline muted hidden></video>
+    <canvas id="shot" hidden></canvas>
+    <img id="old" alt="Ảnh đã lưu" hidden>
+    <div class="msg" id="msg"></div>
+    <div class="flag" id="flag" role="status" aria-live="polite" hidden></div>
+  </div>
+  <div class="acts" id="acts"></div>
+</main>
+
+<aside class="side">
+  <div id="task"></div>
+  <details><summary>Quy tắc khi chụp</summary><ul>
+    <li>Sau mỗi ảnh, đổi chỗ và xoay hướng ít nhất một nửa số món.</li>
+    <li>Dùng khắp mặt khay: giữa, góc, mép. Nhãn lúc ngửa lúc úp.</li>
+    <li>Không chồng vật lên nhau, không để tay hay bóng người trong ảnh.</li>
+    <li>Không di chuyển điện thoại và khay giữa các phần.</li>
+    <li>Không zoom, không bật bộ lọc hay làm đẹp.</li>
+  </ul></details>
+</aside>
+
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const two = (n) => String(n).padStart(2, '0');
+
+// ------------------------------------------------------------------ danh sách ảnh cần chụp (mục 4 của plan_train_lai.md)
+const MON = { chai: 'Chai', lon: 'Lon', vat_khac: 'Vật khác' };
+// số món mỗi nhóm đồ. Đánh số nối tiếp để một món không bao giờ trùng mã giữa hai nhóm: chai_1..5 để train, chai_6..8 để chấm
+const NHOM = { train: { chai: [1, 5], lon: [1, 5], vat_khac: [1, 6] }, cham: { chai: [6, 8], lon: [6, 8], vat_khac: [7, 10] } };
+const PHAN = { khay_trong: 'Phần 1: khay trống', train: 'Phần 2: ảnh để train', cham: 'Phần 3: ảnh để chấm' };
+const DOI = 'Đổi chỗ, xoay hướng ít nhất một nửa số món so với ảnh trước.';
+const BEP = 'Để sau cùng: bóp rồi thì món này không còn nguyên để dùng cho các loại ảnh khác.';
+
+const CODES = [
+  { ma: 'K1', phan: 'khay_trong', dir: '1_giong_luc_demo', ten: 'Không đổi gì, giống hệt lúc demo', same: true, anh: ['ảnh 1', 'ảnh 2', 'ảnh 3'], tip: 'Khay trống, đèn như lúc demo. Ba ảnh giống nhau là đúng.' },
+  { ma: 'K2', phan: 'khay_trong', dir: '2_toi_hon', ten: 'Tối hơn', anh: ['hơi tối', 'tối vừa', 'tối nhiều'], tip: 'Khay trống. Tắt bớt đèn, mỗi ảnh một mức.' },
+  { ma: 'K3', phan: 'khay_trong', dir: '3_sang_hon_doi_huong_den', ten: 'Sáng hơn hoặc đổi hướng đèn', anh: ['sáng hơn', 'đèn từ bên trái', 'đèn từ bên phải'], tip: 'Khay trống. Mỗi ảnh một kiểu đèn. Chụp xong thì trả đèn về như lúc demo.' },
+  { ma: 'K4', phan: 'khay_trong', dir: '4_nhich_khay', ten: 'Nhích hoặc xoay nhẹ khay', late: 'Để sau cùng: khay chỉ được rời vị trí chuẩn khi mọi ảnh khác đã xong.', anh: ['nhích sang trái', 'nhích sang phải', 'xoay nhẹ'], tip: 'Khay trống. Nhích hoặc xoay vài cm, mỗi ảnh một vị trí.' },
+
+  { ma: 'T1', phan: 'train', dir: 'T1_mot_chai', ten: 'Một chai trên khay', mon: ['chai'], kieu: ['nằm ngang', 'nằm chéo', '*bóp bẹp'] },
+  { ma: 'T2', phan: 'train', dir: 'T2_mot_lon', ten: 'Một lon trên khay', mon: ['lon'], kieu: ['nằm', 'dựng đứng', '*bóp móp'] },
+  { ma: 'T3', phan: 'train', dir: 'T3_mot_vat_khac', ten: 'Một vật khác trên khay', mon: ['vat_khac'], kieu: ['hướng 1', 'hướng 2'] },
+  { ma: 'T4', phan: 'train', dir: 'T4_chai_va_lon', ten: 'Chỉ chai và lon', co: [1, 1, 0], mix: x3(['110', '210', '120', '130', '310', '220']) },
+  { ma: 'T5', phan: 'train', dir: 'T5_du_ba_loai', ten: 'Chai, lon và vật khác', co: [1, 1, 1], mix: x2(['211', '121', '221', '122', '222', '112', '212', '221', '221', '222']), tip: 'Mỗi ảnh có đủ 3 loại. Đây là cảnh giống demo nhất.' },
+  { ma: 'T6', phan: 'train', dir: 'T6_nhieu_mon', ten: 'Nhiều món, 7 đến 10 món', co: [1, 1, 1], mix: ['331', '322', '332', '432', '342', '433', '343', '442', '332', '223'], tip: 'Đặt sát, chạm nhau được nhưng không đè lên nhau.' },
+  { ma: 'T7', phan: 'train', dir: 'T7_chi_vat_khac', ten: 'Chỉ vật khác', co: [0, 0, 1], mix: ['002', '003', '004', '005', '003'], tip: 'Không có chai hay lon nào.' },
+  { ma: 'T8', phan: 'train', dir: 'T8_canh_kho', ten: 'Cảnh khó', co: [1, 1, 1], mix: ['110', '111', '101', '211', '121'], kieu: ['món sát mép khay', 'đèn hơi tối', 'có vệt lóa nhẹ', 'sát mép và hơi tối', 'sát mép và có vệt lóa'], tip: 'Đặt món đúng theo kiểu ghi ở trên.' },
+
+  { ma: 'C1', phan: 'cham', dir: 'C1_mot_mon', ten: 'Một món, lần lượt từng món', mon: ['chai', 'lon', 'vat_khac'], kieu: ['một mình'] },
+  { ma: 'C2', phan: 'cham', dir: 'C2_chai_va_lon', ten: 'Chỉ chai và lon', co: [1, 1, 0], mix: ['110', '210', '120', '220', '130', '310', '110', '220', '210', '120'] },
+  { ma: 'C3', phan: 'cham', dir: 'C3_du_ba_loai', ten: 'Chai, lon và vật khác', co: [1, 1, 1], mix: x2(['111', '211', '121', '221', '112', '222', '322', '232', '332', '123']) },
+  { ma: 'C4', phan: 'cham', dir: 'C4_chi_vat_khac', ten: 'Chỉ vật khác', co: [0, 0, 1], mix: ['001', '002', '003', '004', '002'], tip: 'Không có chai hay lon nào.' },
+  { ma: 'C5', phan: 'cham', dir: 'C5_de_nham', ten: 'Vật dễ nhầm đặt cạnh nhau', co: [1, 1, 1], mix: ['101', '011', '101', '011', '112'], kieu: ['chai thủy tinh cạnh chai nhựa', 'đồ hộp cạnh lon nước', 'ly nhựa cạnh chai nhựa', 'hộp sữa cạnh lon nước', 'gom các món dễ nhầm'], tip: 'Không có đúng món này thì thay bằng món dễ nhầm khác.' },
+];
+function x2(a) { return [...a, ...a]; }
+function x3(a) { return [...a, ...a, ...a]; }
+const slug = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+const tenMon = (id) => { const [, loai, so] = id.match(/^(.+)_(\d+)$/); return `${MON[loai]} ${so}`; };
+const tenDem = ([c, l, k]) => [c && `${c} chai`, l && `${l} lon`, k && `${k} vật khác`].filter(Boolean).join(', ');
+
+/** Mọi ô ảnh: { id, code, kieu, mon?, dem: [chai, lon, vật khác], late } */
+const SLOTS = [];
+for (const c of CODES) {
+  let n = 0;
+  const add = (o) => SLOTS.push({ id: `${c.ma}_${two(++n)}`, code: c, late: c.late, dem: [0, 0, 0], ...o });
+  if (c.anh) c.anh.forEach((kieu) => add({ kieu }));
+  else if (c.mix) c.mix.forEach((m, i) => add({ kieu: c.kieu?.[i] || '', dem: [...m].map(Number) }));
+  else for (const loai of c.mon) for (let so = NHOM[c.phan][loai][0]; so <= NHOM[c.phan][loai][1]; so++) {
+    for (const k of c.kieu) add({ mon: `${loai}_${so}`, kieu: k.replace('*', ''), late: k[0] === '*' ? BEP : '', dem: Object.keys(MON).map((x) => Number(x === loai)) });
+  }
+}
+// thứ tự chụp: món bóp bẹp và khay bị nhích để sau cùng
+const QUEUE = [...SLOTS.filter((s) => !s.late), ...SLOTS.filter((s) => s.late && s.code.ma !== 'K4'), ...SLOTS.filter((s) => s.code.ma === 'K4')];
+
+/** Thư mục và tên file, theo số món thật trong ảnh */
+function pathOf(s, dem) {
+  const c = s.code, set = `${dem[0]}chai_${dem[1]}lon_${dem[2]}khac`;
+  const dirs = [c.phan, c.dir, ...(c.anh ? [] : [s.mon || set])];
+  return { dirs, name: [s.id, c.anh ? '' : s.mon || set, slug(s.kieu)].filter(Boolean).join('_') + '.jpg' };
+}
+
+// ------------------------------------------------------------------ thư mục models/data_tu_chup
+const LIST = 'danh_sach.json';
+let root = null, data = { mon: {}, anh: {} }, cur = QUEUE[0], dem = [...cur.dem], mode = 'live', busy = false;      // mode: live | new | saved
+
+const store = (run) => new Promise((ok, no) => {
+  const r = indexedDB.open('chup_data', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('kv');
+  r.onerror = () => no(r.error);
+  r.onsuccess = () => { const q = run(r.result.transaction('kv', 'readwrite').objectStore('kv')); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); };
+});
+async function dirAt(parts, create = false) { let d = root; for (const p of parts) d = await d.getDirectoryHandle(p, { create }); return d; }
+async function fileAt(path) { const p = path.split('/'), name = p.pop(); return (await (await dirAt(p)).getFileHandle(name)).getFile(); }
+async function write(dir, name, body) { const w = await (await dir.getFileHandle(name, { create: true })).createWritable(); await w.write(body); await w.close(); }
+const absent = (e) => e.name === 'NotFoundError';
+
+/** Chọn đúng data_tu_chup, hoặc thư mục models / ATM_Dong_Nat chứa nó */
+async function chosen(h) {
+  if (h.name === 'data_tu_chup') return h;
+  if (h.name === 'models') return h.getDirectoryHandle('data_tu_chup', { create: true });
+  try { return await (await h.getDirectoryHandle('models')).getDirectoryHandle('data_tu_chup', { create: true }); } catch (e) { if (!absent(e)) throw e; }
+  throw new Error(`Bạn vừa chọn thư mục "${h.name}". Hãy chọn đúng thư mục data_tu_chup.`);
+}
+async function openRoot(h) {
+  root = await chosen(h);
+  let text = '';
+  try { text = await (await (await root.getFileHandle(LIST)).getFile()).text(); } catch (e) { if (!absent(e)) throw e; }
+  data = { mon: {}, anh: {} };
+  if (text.trim()) {
+    let old;
+    try { old = JSON.parse(text); if (!Array.isArray(old.anh)) throw 0; } catch { root = null; throw new Error(`File ${LIST} bị hỏng nên chưa mở được, để khỏi ghi đè mất ghi chép cũ. Nhờ người làm model xem lại file này.`); }
+    data.mon = old.mon || {};
+    for (const a of old.anh) {                                       // ảnh đã bị xóa khỏi thư mục thì coi như chưa chụp
+      try { await fileAt(a.file); data.anh[a.id] = a; } catch (e) { if (!absent(e)) throw e; }
+    }
+  }
+  store((s) => s.put(h, 'root')).catch(() => {});
+  go(next() || SLOTS[0]);
+  if (!stream) openCam();
+}
+async function pick() {
+  try { await openRoot(await showDirectoryPicker({ mode: 'readwrite', id: 'datatuchup' })); } catch (e) { if (e.name !== 'AbortError') { root = null; welcome(e.message); } }
+}
+async function reopen(h) {
+  try { if (await h.requestPermission({ mode: 'readwrite' }) === 'granted') await openRoot(h); } catch (e) { root = null; welcome(absent(e) ? 'Không còn thấy thư mục cũ. Hãy chọn lại.' : e.message); }
+}
+let writing = Promise.resolve();                      // ghi lần lượt, để lần ghi cũ không đè lên lần mới
+const saveList = () => (writing = writing.catch(() => {}).then(() => write(root, LIST, JSON.stringify({ cap_nhat: now(), ghi_chu: 'Do models/chup_data.html tạo. Số chai, lon, vat_khac là số món có trong ảnh.', mon: data.mon, anh: SLOTS.map((s) => data.anh[s.id]).filter(Boolean) }, null, 1))));
+const now = () => { const d = new Date(); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`; };
+
+// ------------------------------------------------------------------ camera
+const video = $('#video'), shot = $('#shot'), cams = $('#cams');
+let stream = null, camError = '', camName = '';
+async function openCam(id) {
+  stream?.getTracks().forEach((t) => { t.onended = null; t.stop(); });
+  stream = null; camError = ''; render();
+  const size = { width: { ideal: 1920 }, height: { ideal: 1080 } };
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ video: { ...size, ...(id ? { deviceId: { exact: id } } : {}) } });
+    const list = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput'), track = s.getVideoTracks()[0], used = track.getSettings().deviceId;
+    const want = !id && (list.find((d) => d.label && d.label === localStorage.camChup) || list.find((d) => /droidcam|iriun|android|phone|galaxy|pixel|camo/i.test(d.label)));
+    if (want && want.deviceId !== used) { s.getTracks().forEach((t) => t.stop()); return openCam(want.deviceId); }        // ưu tiên điện thoại
+    stream = s; camName = track.label;
+    track.onended = () => { stream = null; camError = 'Camera đã bị ngắt. Kiểm tra dây cắm rồi bật lại.'; render(); };
+    cams.disabled = false;
+    cams.innerHTML = list.map((d, i) => `<option value="${esc(d.deviceId)}" ${d.deviceId === used ? 'selected' : ''}>${esc(d.label || `Camera ${i + 1}`)}</option>`).join('');
+    video.srcObject = s;
+    await video.play();
+  } catch (e) {
+    stream = null;
+    camError = { NotAllowedError: 'Trình duyệt chưa cho phép dùng camera. Bấm biểu tượng camera trên thanh địa chỉ, chọn Cho phép, rồi bật lại.',
+      NotFoundError: 'Không thấy camera nào. Cắm điện thoại qua USB và bật chế độ Webcam (hoặc mở DroidCam, Iriun) rồi bật lại.',
+      NotReadableError: 'Camera đang bị chương trình khác dùng. Đóng chương trình đó rồi bật lại.' }[e.name] || `Không mở được camera: ${e.message}`;
+  }
+  render();
+}
+cams.onchange = () => { localStorage.camChup = cams.selectedOptions[0].textContent; openCam(cams.value); };
+video.onresize = () => render();
+
+// ------------------------------------------------------------------ chụp, lưu, chụp lại
+let sign = null, lastSign = {};                       // ảnh thu nhỏ của lần chụp trước, để nhắc khi hai ảnh gần như giống hệt
+function tiny() {
+  const c = document.createElement('canvas'); c.width = 96; c.height = 54;
+  const g = c.getContext('2d'); g.drawImage(shot, 0, 0, 96, 54);
+  const d = g.getImageData(0, 0, 96, 54).data, out = [];
+  for (let i = 0; i < d.length; i += 4) out.push((d[i] + d[i + 1] * 2 + d[i + 2]) / 4);
+  return out;
+}
+function snap() {
+  if (!root || !stream || !video.videoWidth || mode !== 'live') return;
+  shot.width = video.videoWidth; shot.height = video.videoHeight;
+  shot.getContext('2d').drawImage(video, 0, 0);
+  sign = tiny(); mode = 'new';
+  const old = lastSign[cur.code.ma], moved = old && sign.filter((v, i) => Math.abs(v - old[i]) > 22).length / sign.length;
+  render();
+  if (old && !cur.code.same && moved < .004) flag('Ảnh này gần như giống hệt ảnh trước. Bạn đã đổi chỗ các món chưa?', 'warn', 0);
+}
+function again() { if (busy) return; mode = 'live'; flag(''); render(); }
+const problem = () => { const t = dem[0] + dem[1] + dem[2]; return cur.code.anh || cur.mon || t ? '' : 'Ghi số món có trong ảnh trước khi lưu.'; };
+async function save() {
+  if (mode !== 'new' || busy) return;
+  if (problem()) { flag(problem(), 'warn', 0); return; }
+  busy = true; render();
+  const s = cur, d = [...dem], { dirs, name } = pathOf(s, d), file = [...dirs, name].join('/'), old = data.anh[s.id];
+  const entry = { id: s.id, file, phan: s.code.phan, ma: s.code.ma, loai_anh: s.code.ten, mon: s.mon || null, kieu: s.kieu || null, chai: d[0], lon: d[1], vat_khac: d[2], rong: shot.width, cao: shot.height, camera: camName, luc: now() };
+  try {
+    const blob = await new Promise((ok) => shot.toBlob(ok, 'image/jpeg', .95));
+    if (!blob) throw new Error('không tạo được file ảnh');
+    await write(await dirAt(dirs, true), name, blob);
+    data.anh[s.id] = entry;
+    try { await saveList(); } catch (e) { if (old) data.anh[s.id] = old; else delete data.anh[s.id]; throw e; }
+    if (old && old.file !== file) { const p = old.file.split('/'), n = p.pop(); await (await dirAt(p)).removeEntry(n).catch(() => {}); }      // chụp lại với số món khác: bỏ ảnh cũ
+  } catch (e) {
+    busy = false; render();
+    flag(`Chưa lưu được: ${e.message}. Ảnh vẫn còn đây, bấm Lưu để thử lại.`, 'bad', 0);
+    return;
+  }
+  lastSign[s.code.ma] = sign;
+  busy = false;
+  const n = next(s);
+  go(n || s);
+  flag(n ? `Đã lưu ${file}` : 'Đã đủ 162 ảnh. Cảm ơn bạn!');
+}
+/** Ô trống tiếp theo, tính từ ô vừa chụp */
+function next(from) {
+  const i = from ? QUEUE.indexOf(from) + 1 : 0;
+  return [...QUEUE.slice(i), ...QUEUE.slice(0, i)].find((s) => !data.anh[s.id]);
+}
+function go(s) {
+  cur = s;
+  const a = data.anh[s.id];
+  dem = a ? [a.chai, a.lon, a.vat_khac] : [...s.dem];
+  mode = a ? 'saved' : 'live';
+  flag(''); render();
+}
+
+// ------------------------------------------------------------------ hiển thị
+let flagTimer;
+function flag(text, kind = '', ms = 4500) {
+  clearTimeout(flagTimer);
+  const el = $('#flag'); el.textContent = text; el.className = `flag ${kind}`; el.hidden = !text;
+  if (text && ms) flagTimer = setTimeout(() => { el.hidden = true; }, ms);
+}
+let welcomeText = '', saved = null;
+function welcome(err = '') { welcomeText = err; render(); }
+
+const urls = new Map();                               // ảnh đã lưu đang xem: file + giờ chụp -> địa chỉ tạm
+async function urlOf(a) {
+  const key = a.file + a.luc;
+  if (!urls.has(key)) urls.set(key, fileAt(a.file).then((f) => URL.createObjectURL(f)));
+  return urls.get(key);
+}
+
+function render() {
+  const done = SLOTS.filter((s) => data.anh[s.id]).length, c = cur.code, a = data.anh[cur.id];
+  // cột trái
+  let h = `<div class="total"><b>${done}</b> / ${SLOTS.length} ảnh<div class="prog"><i style="width:${done / SLOTS.length * 100}%"></i></div></div>`;
+  for (const [p, ten] of Object.entries(PHAN)) {
+    h += `<h2>${ten}</h2>` + CODES.filter((x) => x.phan === p).map((x) => {
+      const all = SLOTS.filter((s) => s.code === x), ok = all.filter((s) => data.anh[s.id]).length;
+      return `<button class="code ${ok === all.length ? 'done' : ''}" data-ma="${x.ma}" ${x === c ? 'aria-current="true"' : ''} ${root ? '' : 'disabled'}><b>${x.ma}</b><span>${x.ten}</span><i>${ok}/${all.length}</i></button>`;
+    }).join('');
+  }
+  $('#codes').innerHTML = h;
+
+  // giữa
+  const live = root && stream && mode === 'live';
+  video.hidden = !live; shot.hidden = !(root && mode === 'new'); $('#old').hidden = !(root && mode === 'saved');
+  const low = stream && video.videoWidth && video.videoWidth < 1280;
+  $('#size').textContent = stream && video.videoWidth ? `${video.videoWidth} × ${video.videoHeight}${low ? ', hơi thấp, nên chỉnh app lên 1280 × 720 trở lên' : ''}` : '';
+  const at = a && mode === 'saved' ? a.file : (({ dirs, name }) => [...dirs, name].join('/'))(pathOf(cur, dem));
+  $('#where').textContent = root ? `data_tu_chup/${at}` : '';
+  const msg = $('#msg');
+  msg.hidden = !!root && (mode !== 'live' || !!stream);
+  if (!msg.hidden) {
+    msg.innerHTML = root ? `<h2>${camError ? 'Camera chưa dùng được' : 'Đang mở camera…'}</h2>${camError ? `<p>${esc(camError)}</p><button class="btn sun" data-do="cam">Bật lại camera</button>` : '<p>Nếu trình duyệt hỏi, chọn Cho phép.</p>'}`
+      : !window.showDirectoryPicker ? '<h2>Trình duyệt này không lưu thẳng vào thư mục được</h2><p>Hãy mở trang bằng Chrome hoặc Edge trên máy tính.</p>'
+      : `<h2>${saved ? 'Chụp tiếp' : 'Chọn nơi lưu ảnh'}</h2><p>${saved ? 'Trình duyệt sẽ hỏi quyền ghi vào thư mục đã chọn lần trước.' : 'Chọn thư mục <code>D:\\ATM_Dong_Nat\\models\\data_tu_chup</code>, rồi cho phép chỉnh sửa. Các thư mục con sẽ tự tạo.'}</p>
+        ${welcomeText ? `<p class="flag bad" style="position:static">${esc(welcomeText)}</p>` : ''}
+        ${saved ? '<button class="btn sun" data-do="reopen">Mở lại thư mục cũ</button><button class="btn line" data-do="pick">Chọn thư mục khác</button>' : '<button class="btn sun" data-do="pick">Chọn thư mục</button>'}`;
+  }
+  $('#acts').innerHTML = !root ? '' : mode === 'new' ? `<button class="btn line" data-do="again" ${busy ? 'disabled' : ''}>Chụp lại<kbd>Esc</kbd></button><button class="btn sun" data-do="save" ${busy ? 'disabled' : ''}>${busy ? 'Đang lưu…' : 'Lưu'}<kbd>Enter</kbd></button>`
+    : mode === 'saved' ? `<button class="btn line" data-do="again">Chụp lại ảnh này</button>${done < SLOTS.length ? '<button class="btn sun" data-do="next">Tới ảnh chưa chụp<kbd>Enter</kbd></button>' : ''}`
+    : `<button class="btn sun" data-do="snap" ${stream ? '' : 'disabled'}>Chụp<kbd>Phím cách</kbd></button>`;
+  if (root && mode === 'saved') { const id = cur.id; urlOf(a).then((u) => { if (cur.id === id) $('#old').src = u; }).catch(() => flag('Không mở được ảnh đã lưu', 'bad')); }
+
+  renderTask(c, a);
+}
+
+function renderTask(c, a) {
+  const all = SLOTS.filter((s) => s.code === c), k = all.indexOf(cur) + 1, box = $('#task');
+  if (box.contains(document.activeElement) && document.activeElement.matches('input')) return;        // đang gõ tên món: đừng vẽ lại ô nhập
+  const cap = (t) => t[0].toUpperCase() + t.slice(1);
+  const big = cur.mon ? `${tenMon(cur.mon)}${cur.kieu !== 'một mình' ? `, ${cur.kieu}` : ''}` : c.mix ? cur.kieu ? cap(cur.kieu) : tenDem(dem) || 'Chưa có món nào' : c.same ? 'Khay trống' : cap(cur.kieu);
+  const nhom = NHOM[c.phan];
+  box.style.cssText = 'display:grid;gap:18px';
+  box.innerHTML = `<div><p class="sub">${c.ma}, ảnh ${k} trên ${all.length}: ${c.ten.toLowerCase()}</p><h2>${esc(big)}</h2><p>${c.tip || (c.mix ? DOI : 'Chỉ đặt một món này trên khay.')}${c.mix && c.tip ? ` ${DOI}` : ''}</p></div>
+    ${cur.late ? `<p class="late">${cur.late}</p>` : ''}
+    ${cur.mon ? `<label class="field">${tenMon(cur.mon)} là món gì?<input id="ten" value="${esc(data.mon[cur.mon] || '')}" placeholder="Ví dụ: ${{ chai: 'Aquafina 500ml', lon: 'Coca lon cao', vat_khac: 'ly nhựa' }[cur.mon.replace(/_\d+$/, '')]}" autocomplete="off" ${root ? '' : 'disabled'}><small id="ten-note"></small></label>` : ''}
+    ${c.mix ? `<div><h3>Số món thật trên khay</h3><div class="counts" style="margin-top:10px">${Object.keys(MON).map((x, i) => {
+      const max = c.co[i] ? nhom[x][1] - nhom[x][0] + 1 : 0, off = mode === 'saved' || busy || !root;
+      return `<div class="count" ${max ? '' : 'hidden'}><span>${MON[x]}</span><button data-dem="${i},-1" aria-label="Bớt ${MON[x].toLowerCase()}" ${off || !dem[i] ? 'disabled' : ''}>−</button><b>${dem[i]}</b><button data-dem="${i},1" aria-label="Thêm ${MON[x].toLowerCase()}" ${off || dem[i] >= max ? 'disabled' : ''}>+</button></div>`;
+    }).join('')}</div><p class="muted" style="margin-top:8px;font-size:15px">Đây là số gợi ý. Đặt khác thì sửa lại cho đúng trước khi lưu.</p></div>` : ''}
+    <div><h3><span>Ảnh của loại này</span></h3><div class="slots">${all.map((s, i) => { const x = data.anh[s.id]; return `<button class="slot ${x ? 'ok' : ''}" data-slot="${s.id}" ${s === cur ? 'aria-current="true"' : ''} ${root ? '' : 'disabled'} title="${esc([s.mon && tenMon(s.mon), s.kieu, s.code.mix && tenDem(x ? [x.chai, x.lon, x.vat_khac] : s.dem)].filter(Boolean).join(', '))}">${x ? '<img alt="">' : ''}<span>${i + 1}</span></button>`; }).join('')}</div></div>`;
+  for (const s of all) { const x = data.anh[s.id]; if (x) urlOf(x).then((u) => { const im = box.querySelector(`[data-slot="${s.id}"] img`); if (im) im.src = u; }).catch(() => {}); }
+  checkName();
+}
+/** Một món chỉ được thuộc một nhóm: trùng tên giữa train và chấm thì nhắc */
+function checkName() {
+  const el = $('#ten'); if (!el) return;
+  const v = slug(el.value), twin = v && Object.keys(data.mon).find((id) => id !== cur.mon && slug(data.mon[id] || '') === v), note = $('#ten-note');
+  note.className = twin ? 'bad' : '';
+  note.textContent = twin ? `Trùng tên với ${tenMon(twin)}. Mỗi món chỉ dùng cho một mã.` : 'Ghi một lần, các ảnh sau của món này tự nhớ.';
+}
+
+// ------------------------------------------------------------------ thao tác
+const DO = { pick, cam: () => openCam(), snap, again, save, reopen: () => reopen(saved), next: () => go(next(cur)) };
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b || busy) return;
+  if (b.dataset.do) DO[b.dataset.do]();
+  else if (b.dataset.dem) { const [i, d] = b.dataset.dem.split(',').map(Number); dem[i] += d; render(); }
+  else if (b.dataset.ma || b.dataset.slot) {
+    if (mode === 'new') { flag('Ảnh vừa chụp chưa lưu. Bấm Lưu hoặc Chụp lại trước.', 'warn'); return; }
+    const of = QUEUE.filter((s) => s.code.ma === b.dataset.ma);
+    go(b.dataset.slot ? SLOTS.find((s) => s.id === b.dataset.slot) : of.find((s) => !data.anh[s.id]) || of[0]);
+  }
+});
+document.addEventListener('input', (e) => { if (e.target.id === 'ten') { data.mon[cur.mon] = e.target.value.trim(); checkName(); } });
+document.addEventListener('change', async (e) => {
+  if (e.target.id !== 'ten') return;
+  if (!data.mon[cur.mon]) delete data.mon[cur.mon];
+  try { await saveList(); } catch (err) { flag(`Chưa lưu được tên món: ${err.message}`, 'bad', 0); }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.target.id === 'ten' && e.key === 'Enter') { e.preventDefault(); e.target.blur(); return; }
+  if (!root || e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.target.closest('input, select, button, summary')) return;
+  const act = e.key === ' ' && mode === 'live' ? snap : e.key === 'Enter' && mode === 'new' ? save : e.key === 'Enter' && mode === 'saved' ? DO.next : e.key === 'Escape' && mode === 'new' ? again : null;
+  if (act) { e.preventDefault(); act(); }
+});
+addEventListener('beforeunload', (e) => { if (mode === 'new') e.preventDefault(); });
+
+render();
+store((s) => s.get('root')).then(async (h) => {
+  if (!h) return;
+  saved = h;
+  if (await h.queryPermission({ mode: 'readwrite' }) === 'granted') await openRoot(h); else render();
+}).catch((e) => { root = null; welcome(absent(e) ? '' : e.message); });
+</script>
+</body>
+</html>

@@ -18,7 +18,7 @@ class YoloDetector(Detector):
     # Hai bbox có IoU vượt ngưỡng này bị coi là "đè nhau" -> cần rung lại
     OVERLAP_IOU = 0.15
 
-    def __init__(self, model_path: str, class_map, conf_bottle_can=0.85, conf_other=0.80, imgsz=640):
+    def __init__(self, model_path: str, class_map, conf_bottle_can=0.5, conf_other=0.5, imgsz=640):
         super().__init__(class_map, conf_bottle_can)
         path = Path(model_path)
         if not path.is_absolute():

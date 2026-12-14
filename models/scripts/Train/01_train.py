@@ -63,6 +63,10 @@ def make_callbacks(name, t0):
     threading.Thread(target=watch_ram, daemon=True).start()
 
     def on_train_start(trainer):
+        # Lỗi Ultralytics 8.4.48: --resume sau khi đã qua mốc close_mosaic thì có tắt mosaic nhưng tiến trình đọc ảnh
+        # khởi động từ trước vẫn giữ bản cũ (còn mosaic). Khởi động lại nó để học ảnh nguyên đúng như cấu hình.
+        if trainer.args.close_mosaic and trainer.start_epoch > trainer.epochs - trainer.args.close_mosaic:
+            trainer.train_loader.reset()
         write_status(name, trang_thai="dang_train", pid=os.getpid(), epochs=trainer.epochs,
                      epoch=trainer.start_epoch, bat_dau=time.strftime("%Y-%m-%d %H:%M:%S"))
         log_line(name, f"=== {name} bắt đầu {time.strftime('%Y-%m-%d %H:%M:%S')} | pid {os.getpid()} | "

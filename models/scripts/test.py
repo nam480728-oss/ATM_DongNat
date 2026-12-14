@@ -1,10 +1,10 @@
-"""Thử model train lần 3 (y11s_1119_02, model đang chọn) với 1 ảnh ngoài đời: khoanh vật, đếm chai/lon, tính tiền, báo rác.
+"""Thử model đang dùng (models/model/best.pt) với 1 ảnh ngoài đời: khoanh vật, đếm chai/lon, tính tiền, báo rác.
 
 Chạy (trong thư mục D:\\ATM_Dong_Nat\\models\\scripts):
   python test.py "D:\\anh\\khay.jpg"
   python test.py "https://.../anh.jpg"
 Tùy chọn: --nguong 0.7 (ngưỡng chai/lon), --nguong-other 0.5 (ngưỡng rác).
-Mặc định như MODEL_CARD.md: chai/lon 0,85, rác 0,80. Hạ --nguong nếu bỏ sót chai/lon; hạ --nguong-other nếu bỏ sót rác.
+Mặc định như MODEL_CARD.md: chai/lon 0,5, rác 0,5. Hạ --nguong nếu bỏ sót chai/lon; hạ --nguong-other nếu bỏ sót rác.
 
 Tiền: chai nhựa 200đ, lon nhôm 300đ. Có rác (other) -> không tính tiền, báo có rác.
 Không lưu file: hiện ảnh đã khoanh trong cửa sổ, bấm phím bất kỳ (hoặc đóng cửa sổ) để thoát.
@@ -19,7 +19,7 @@ import numpy as np
 sys.stdout.reconfigure(encoding="utf-8")
 sys.stderr.reconfigure(encoding="utf-8")
 
-WEIGHTS = Path(__file__).resolve().parent.parent / "model" / "y11s_1119_02" / "weights" / "best.pt"   # lần 3
+WEIGHTS = Path(__file__).resolve().parent.parent / "model" / "best.pt"   # model đang dùng, xem MODEL_CARD.md
 GIA = {"plastic": 200, "metal": 300}
 TEN = {"plastic": "Chai nhựa", "metal": "Lon nhôm", "other": "RÁC"}
 MAU = {"plastic": (0, 200, 0), "metal": (255, 140, 0), "other": (0, 0, 255)}   # BGR: xanh lá, xanh dương, đỏ
@@ -69,8 +69,8 @@ def ve(img, dets, dong_cuoi, co_rac):
 def main():
     ap = argparse.ArgumentParser(description="Thử model với 1 ảnh: đếm chai/lon, tính tiền, báo rác")
     ap.add_argument("anh", help="đường dẫn ảnh hoặc link http(s)")
-    ap.add_argument("--nguong", type=float, default=0.85, help="ngưỡng tin cậy chai/lon (mặc định 0.85)")
-    ap.add_argument("--nguong-other", type=float, default=0.80, help="ngưỡng tin cậy rác (mặc định 0.80)")
+    ap.add_argument("--nguong", type=float, default=0.5, help="ngưỡng tin cậy chai/lon (mặc định 0.5)")
+    ap.add_argument("--nguong-other", type=float, default=0.5, help="ngưỡng tin cậy rác (mặc định 0.5)")
     a = ap.parse_args()
 
     import torch

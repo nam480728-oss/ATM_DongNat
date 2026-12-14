@@ -33,14 +33,14 @@ class Config:
     MODEL_PATH = os.getenv("MODEL_PATH", "models/model/best.pt")   # tương đối tính từ thư mục dự án
     CONF_THRESHOLD = float(os.getenv("CONF_THRESHOLD", "0.5"))     # chỉ dùng cho detector giả lập (mock)
     # Ngưỡng model YOLO (MODEL_CARD.md, chọn trên val): chai/lon và rác (other)
-    CONF_BOTTLE_CAN = float(os.getenv("CONF_BOTTLE_CAN", "0.85"))
-    CONF_OTHER = float(os.getenv("CONF_OTHER", "0.80"))
+    CONF_BOTTLE_CAN = float(os.getenv("CONF_BOTTLE_CAN", "0.5"))
+    CONF_OTHER = float(os.getenv("CONF_OTHER", "0.5"))
     # Cỡ ảnh đưa vào model khi quét khay: 1280 vì cả khay 10–15 vật nằm trong 1 khung -> vật nhỏ, chạy 640 dễ sót
     YOLO_IMGSZ = int(os.getenv("YOLO_IMGSZ", "1280"))
     # Demo thực tế (/demo-thuc-te, ảnh camera thật): luôn dùng model. Train xong model mới chỉ cần đổi CAMERA_MODEL_PATH
     CAMERA_MODEL_PATH = os.getenv("CAMERA_MODEL_PATH") or MODEL_PATH
-    CAMERA_CONF_BOTTLE_CAN = float(os.getenv("CAMERA_CONF_BOTTLE_CAN", "0.6"))
-    CAMERA_CONF_OTHER = float(os.getenv("CAMERA_CONF_OTHER", "0.3"))
+    CAMERA_CONF_BOTTLE_CAN = float(os.getenv("CAMERA_CONF_BOTTLE_CAN", "0.5"))
+    CAMERA_CONF_OTHER = float(os.getenv("CAMERA_CONF_OTHER", "0.5"))
     CAMERA_IMGSZ = int(os.getenv("CAMERA_IMGSZ", "640"))
     # So nền khay (bắt vật model không khoanh được) – chỉ chạy với detector nhìn ảnh thật (yolo)
     BG_CHECK = os.getenv("BG_CHECK", "1") == "1"

@@ -1,13 +1,13 @@
-# Cấu hình train YOLO11s — ATM Đồng Nát (plan_train.md mục 3; chốt 18/11, sửa 19/11)
+# Cấu hình train YOLO11s — ATM Đồng Nát (plan_train_lai.md mục 6; 14/12/2026)
 # Đường dẫn tương đối tính từ thư mục models/. Sửa tham số ở đây, không cần sửa code.
 
-model: tools/yolo11s.pt            # khởi tạo từ trọng số COCO
-data: data_da_xu_ly/data.yaml      # bản làm sạch 19/11 (số ảnh: data_da_xu_ly/BAO_CAO.md)
+model: model/best.pt               # học tiếp từ model đang dùng, nhanh hơn học lại từ đầu (lần y11s_1214_01 học tiếp từ y11s_1119_02)
+data: data_final/data.yaml         # dữ liệu theo quy ước nhãn mới (xem data_final/BAO_CAO.md)
 workers_val: 2                     # tiến trình đọc ảnh val (Ultralytics mặc định 2×workers -> tốn RAM)
 
 train:
   epochs: 80                       # 19/11: 150 -> 100 -> 80 (anh/chị chốt)
-  patience: 50                     # 19/11: 30 -> 50 (lần 1 dừng ở epoch 113, chưa tới giai đoạn cuối)
+  patience: 25                     # 25 epoch liền không tốt hơn thì tự dừng
   imgsz: 640
   batch: 16                        # thiếu VRAM thì giảm còn 8
   device: 0
@@ -22,16 +22,16 @@ train:
   plots: true
   # --- tăng cường dữ liệu (mô phỏng webcam cầm tay) ---
   mosaic: 1.0
-  close_mosaic: 10       # 19/11: 15 -> 30 -> 10. Trạm nhận 10–15 vật/mẻ, 77% ảnh chỉ có 1 vật: mosaic là cách duy nhất tạo cảnh nhiều vật
-  mixup: 0.1
+  close_mosaic: 10       # 10 epoch cuối học ảnh nguyên, giống lúc chạy thật
+  mixup: 0.0             # ảnh chồng mờ không có ngoài thật
   degrees: 5             # 19/11: 20 -> 5, xoay mạnh làm box thẳng trục phình to
-  flipud: 0.1
+  flipud: 0.5            # camera nhìn thẳng xuống: không có trên/dưới
   fliplr: 0.5
   scale: 0.5
   translate: 0.1
   hsv_h: 0.015
   hsv_s: 0.6
-  hsv_v: 0.4
+  hsv_v: 0.5             # chịu được phòng sáng/tối
   # copy_paste: không dùng (cần nhãn mask, dữ liệu chỉ có box)
 
 danh_gia:
