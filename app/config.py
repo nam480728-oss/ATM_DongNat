@@ -16,15 +16,20 @@ class Config:
     SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True, "pool_recycle": 280}
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
+    SESSION_COOKIE_SAMESITE = "Lax"
+    # Mã OTP cố định của bản demo (không gửi SMS). Nối dịch vụ SMS thật ở services/otp_service.py -> send_sms()
+    DEMO_OTP = "123456"
+
     ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "admin123")
 
     # Thư mục lưu ảnh quét / ảnh cắt
     DATA_DIR = BASE_DIR / "data"
     SCAN_DIR = DATA_DIR / "scans"
     CROP_DIR = DATA_DIR / "crops"
+    MEDIA_URL = "/media"
 
     # ---- Nhận diện ----
-    DETECTOR = os.getenv("DETECTOR", "mock")  # mock | yolo
+    DETECTOR = os.getenv("DETECTOR", "mock")  # mock | yolo: cho ảnh thật (trạm 3D luôn dùng bộ giả lập)
     MODEL_PATH = os.getenv("MODEL_PATH", "models/model/best.pt")   # tương đối tính từ thư mục dự án
     CONF_THRESHOLD = float(os.getenv("CONF_THRESHOLD", "0.5"))     # chỉ dùng cho detector giả lập (mock)
     # Ngưỡng model YOLO (MODEL_CARD.md, chọn trên val): chai/lon và rác (other)
@@ -32,6 +37,11 @@ class Config:
     CONF_OTHER = float(os.getenv("CONF_OTHER", "0.80"))
     # Cỡ ảnh đưa vào model khi quét khay: 1280 vì cả khay 10–15 vật nằm trong 1 khung -> vật nhỏ, chạy 640 dễ sót
     YOLO_IMGSZ = int(os.getenv("YOLO_IMGSZ", "1280"))
+    # Demo thực tế (/demo-thuc-te, ảnh camera thật): luôn dùng model. Train xong model mới chỉ cần đổi CAMERA_MODEL_PATH
+    CAMERA_MODEL_PATH = os.getenv("CAMERA_MODEL_PATH") or MODEL_PATH
+    CAMERA_CONF_BOTTLE_CAN = float(os.getenv("CAMERA_CONF_BOTTLE_CAN", "0.6"))
+    CAMERA_CONF_OTHER = float(os.getenv("CAMERA_CONF_OTHER", "0.3"))
+    CAMERA_IMGSZ = int(os.getenv("CAMERA_IMGSZ", "640"))
     # So nền khay (bắt vật model không khoanh được) – chỉ chạy với detector nhìn ảnh thật (yolo)
     BG_CHECK = os.getenv("BG_CHECK", "1") == "1"
     # Ánh xạ tên lớp (model trả về) -> nhóm 'bottle' | 'can'. Lớp không có ở đây = 'other'.
@@ -109,7 +119,8 @@ class Config:
         "price_can": "300",
         "idle_timeout_sec": "120",
         "max_vibrate_retries": "2",
-        "payout_timeout_sec": "60",      # hết giờ không chọn -> giữ tiền vào số dư
+        "payout_timeout_sec": "30",      # không thao tác: vãng lai -> từ thiện, có tài khoản -> cộng số dư
+        "otp_timeout_sec": "60",         # như trên nhưng ở màn hình nhập OTP
         "voucher_days": "30",
         "public_capacity": "30",          # thùng mini gắn 2 bên hông trạm
         "security_reject_session": "3",   # camera giám sát: bỏ rác lạ bấy nhiêu lần / phiên -> báo admin

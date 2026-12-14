@@ -1,5 +1,5 @@
 // Người 3D phong cách low-poly: người đi bộ trên 2 vỉa hè, đi dạo / nằm phơi nắng trên cát, bơi và tắm dưới biển.
-// Cả đám đông vẽ bằng InstancedMesh (mỗi bộ phận 1 draw call cho mọi người) -> vài chục người vẫn nhẹ máy.
+// Cả đám đông vẽ bằng InstancedMesh (mỗi bộ phận 1 draw call cho mọi người) -> thêm người vẫn nhẹ máy.
 // makePerson(): 1 người riêng (khớp tay / chân xoay được) – dùng làm người đang đứng dùng trạm (camera giám sát chụp).
 import * as THREE from 'three';
 
@@ -45,7 +45,7 @@ export function makePerson({ shirt = 0x2563eb, shorts = 0x1f2937, skin = 0xe0ac6
 // ============================================================ đám đông (instanced)
 /**
  * buildCrowd(paths) – paths: { walkLanes: [{z, y, x1, x2}], beach: {...}, sea: {...}, loungers: [{x,z,y,rot}] }
- * Trả về { group, update(dt, t, camPos), setDensity(0..1) }
+ * Trả về { group, update(dt, t, camPos), setShadows(on) }
  */
 export function buildCrowd(layout) {
   const G = partGeos();
@@ -102,7 +102,6 @@ export function buildCrowd(layout) {
   const base = new THREE.Matrix4(), part = new THREE.Matrix4(), rot = new THREE.Matrix4(), tmp = new THREE.Matrix4();
   const q = new THREE.Quaternion(), pos = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), zero = new THREE.Matrix4().makeScale(0, 0, 0);
   const eY = new THREE.Euler();
-  let visibleCount = n;
   const camLocal = new THREE.Vector3();
 
   function limb(m, idx, x, y, angleX, angleZ = 0) {
@@ -116,11 +115,6 @@ export function buildCrowd(layout) {
     if (camWorld) { camLocal.copy(camWorld); group.worldToLocal(camLocal); }
     for (let i = 0; i < n; i++) {
       const p = people[i];
-      if (i >= visibleCount) {
-        for (const m of [mesh.torso, mesh.hips, mesh.head, mesh.hair]) m.setMatrixAt(i, zero);
-        for (const k of [0, 1]) { mesh.leg.setMatrixAt(i * 2 + k, zero); mesh.arm.setMatrixAt(i * 2 + k, zero); }
-        continue;
-      }
       let swing = 0, armSwing = 0, armZ = 0, yaw = 0, y = p.y ?? 0, pitch = 0, legSpread = 0;
       if (p.kind === 'walk') {
         p.x += p.dir * p.speed * dt;
@@ -183,8 +177,6 @@ export function buildCrowd(layout) {
   return {
     group, count: n,
     update,
-    /** Mật độ người 0..1 (chế độ đồ họa thấp bớt người) */
-    setDensity(d) { visibleCount = Math.round(n * THREE.MathUtils.clamp(d, 0, 1)); },
     setShadows(on) { Object.values(mesh).forEach((m) => { m.castShadow = on; }); },
   };
 }

@@ -112,11 +112,12 @@ function barcode(g, x, y, w, h) {
   g.font = `500 ${Math.round(h * 0.14)}px ${FONT}`; g.textAlign = 'center';
   g.fillText('8 934588 ' + Math.floor(rand(100000, 999999)), x + w / 2, y + h * 1.02);
 }
+const FINE_EN = ['Ingredients', 'water', 'sugar', 'natural', 'flavour', 'store cool', 'dry place', 'EXP', 'see cap', 'MFG', '330ml'];
 function fineText(g, x, y, w, lines, color, size = 9) {
   g.fillStyle = color; g.font = `400 ${size}px ${FONT}`; g.textAlign = 'left';
   for (let i = 0; i < lines; i++) {
     let s = '';
-    while (g.measureText(s).width < w * rand(0.7, 1)) s += pick(['Thành phần', 'nước', 'đường', 'hương', 'tự nhiên', 'bảo quản', 'nơi khô', 'mát', 'HSD', 'xem', 'trên', 'nắp', 'NSX', '330ml']) + ' ';
+    while (g.measureText(s).width < w * rand(0.7, 1)) s += pick(window.PEACE_I18N?.lang === 'en' ? FINE_EN : ['Thành phần', 'nước', 'đường', 'hương', 'tự nhiên', 'bảo quản', 'nơi khô', 'mát', 'HSD', 'xem', 'trên', 'nắp', 'NSX', '330ml']) + ' ';   // i18n-ignore
     g.fillText(s, x, y + i * (size + 3));
   }
 }

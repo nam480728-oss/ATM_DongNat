@@ -41,7 +41,7 @@ export function setupNpcs(ctx) {
     if (i !== ctx.stations.active) return false;
     const s = ctx.serverState || {};
     const P = ctx.player?.P;
-    return !!s.user || ctx.player?.mode === 'use' || (P && Math.hypot(P.x - slots[i].x, P.z - 1.2) < 3);
+    return !!s.user || s.state === 'SLOT' || ctx.player?.mode === 'use' || (P && Math.hypot(P.x - slots[i].x, P.z - 1.2) < 3);
   }
   function spawnDropper() {
     const free = slots.map((s, i) => i).filter((i) => !stationBusyByPlayer(i));
@@ -107,9 +107,9 @@ export function setupNpcs(ctx) {
   // ---------------------------------------------------------------- vòng lặp
   let tDrop = 6, tCross = 3;
   ctx.onFrame.push((dt) => {
-    tDrop -= dt; tCross -= dt;
-    if (tDrop <= 0) { tDrop = 18 + Math.random() * 18; if (actors.filter((a) => a.kind === 'dropper').length < 2) spawnDropper(); }
-    if (tCross <= 0) { tCross = 10 + Math.random() * 12; if (actors.filter((a) => a.kind === 'crosser').length < 2) spawnCrosser(); }
+    if (!ctx.tour?.on) { tDrop -= dt; tCross -= dt; }      // đang Xem tự động: không cho người khác chen vào
+    if (tDrop <= 0) { tDrop = 18 + Math.random() * 18; if (actors.filter((a) => a.kind === 'dropper').length < 1) spawnDropper(); }
+    if (tCross <= 0) { tCross = 10 + Math.random() * 12; if (actors.filter((a) => a.kind === 'crosser').length < 1) spawnCrosser(); }
 
     for (const a of [...actors]) {
       const wp = a.path[a.i];

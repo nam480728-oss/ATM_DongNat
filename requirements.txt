@@ -9,6 +9,5 @@ simple-websocket>=1.0
 numpy>=1.24
 opencv-python-headless>=4.8   # so nền khay (app/detection/background.py)
 pytest>=8.0
-# Chỉ cần khi DETECTOR=yolo (model thật) và để train / chạy models/scripts:
-# ultralytics>=8.4
+ultralytics>=8.4               # model nhận diện: trang Demo thực tế, DETECTOR=yolo, train (cài torch bản CUDA trước để dùng GPU, xem README)
 qrcode>=7.4                    # mã QR voucher

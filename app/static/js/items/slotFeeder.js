@@ -1,4 +1,4 @@
-// Lỗ từ thiện: đút 1 chai/lon vào lỗ (không cần đăng nhập, không tính tiền). Ống bên trong CHÚC XUỐNG nên vật
+// Lỗ từ thiện: đút 1 chai/lon vào lỗ (không cần đăng nhập, tính tiền như khay). Ống bên trong CHÚC XUỐNG nên vật
 // tự trượt xuống miệng phễu rồi rơi xuống băng chuyền (vật lý thật). Cuối ống có cảm biến hồng ngoại -> báo 'slot_item';
 // back-end chờ camera băng chuyền thấy vật rồi bật thanh gạt đúng loại.
 import * as THREE from 'three';
@@ -88,7 +88,7 @@ export function setupSlot(ctx, bridge, interior) {
 
   p.slotFront.userData.action = 'slot';
   p.slotFront.userData.hint = () => (T.hand.length
-    ? `Bỏ vào lỗ từ thiện: ${ITEM_TYPES[T.hand[0].userData.type].name}` : 'Lỗ từ thiện – bỏ chai/lon, không tính tiền');
+    ? `Bỏ vào lỗ từ thiện: ${ITEM_TYPES[T.hand[0].userData.type].name}` : 'Lỗ từ thiện – bỏ chai/lon, chọn lấy voucher hoặc góp quỹ');
   p.slotFront.userData.onClick = () => {
     if (T.hand.length) T.insertSlot(T.hand[0]);
     else { T.setTarget('slot'); toast('Chọn chai / lon ở bảng bên trái để bỏ vào lỗ từ thiện', 'info'); }

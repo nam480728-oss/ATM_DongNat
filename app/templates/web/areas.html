@@ -1,0 +1,43 @@
+{% extends "web/base.html" %}
+{% block title %}Chọn khu – Demo 3D PEACE{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='ui/areas.css') }}">{% endblock %}
+{% block body %}areas{% endblock %}
+{% block bar %}<a class="back" href="{{ url_for('main.home') }}">{{ ic.icon('back') }}Trang chủ</a>{% endblock %}
+{% block foot %}{% endblock %}
+{% block main %}
+{% set live = areas | selectattr('ready') | list %}
+{% set later = areas | rejectattr('ready') | list %}
+<div class="pick">
+  <section class="places">
+    <h1>Chọn khu ở Đà Nẵng</h1>
+    {% for a in live %}
+    {% set url = url_for('main.scene', slug=a.slug) %}
+    <article class="place" data-slug="{{ a.slug }}">
+      <a class="place-img" href="{{ url }}" tabindex="-1" aria-hidden="true"><img src="{{ url_for('static', filename='ui/img/khu-' ~ a.slug ~ '.webp') }}" data-src-en="{{ url_for('static', filename='ui/img/khu-' ~ a.slug ~ '-en.webp') }}" width="1200" height="675" alt=""></a>
+      <div class="place-text">
+        <h2>{{ a.name }}</h2>
+        <p>{{ a.note }}</p>
+        {% if stations %}
+        <ul class="sts" aria-label="Trạm trong khu">
+          {% for s in stations %}<li class="lv-{{ s.level }}">{{ ic.icon('pin') }}<b>{{ s.code }}</b> đầy {{ s.percent }}%</li>{% endfor %}
+        </ul>
+        <div class="acts"><a class="btn btn-sun" href="{{ url }}">Vào dùng thử</a><a class="btn btn-ghost" href="{{ url }}?xem=1">Xem tự động</a></div>
+        {% else %}
+        <p class="none">Chưa có trạm nào đang bật. Vào trang Admin, mục ATM để bật trạm.</p>
+        {% endif %}
+      </div>
+    </article>
+    {% endfor %}
+    <h2 class="later-h">Sắp có</h2>
+    <ul class="later">
+      {% for a in later %}<li data-slug="{{ a.slug }}"><img src="{{ url_for('static', filename='ui/img/khu-' ~ a.slug ~ '.svg') }}" width="320" height="180" alt="" onerror="this.remove()"><b>{{ a.name }}</b><span>{{ a.note }}</span></li>{% endfor %}
+    </ul>
+  </section>
+  <section class="where" aria-label="Bản đồ các khu">
+    <div id="map"></div>
+    <p>Vị trí mô phỏng: ngoài đời chưa có máy PEACE nào đặt ở những nơi này.</p>
+  </section>
+</div>
+<script type="application/json" id="areas">{{ areas | tojson }}</script>
+<script type="module" src="{{ url_for('static', filename='ui/areas.js') }}"></script>
+{% endblock %}

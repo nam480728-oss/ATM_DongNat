@@ -24,6 +24,15 @@ Chạy:  python tools/migrate.py
 
 005 – Bán hàng ở quầy cửa hàng (nhân vật 3D vào PEACE Mart mua hàng, trả bằng voucher + tiền mặt):
   bảng mới: products, orders, order_items; thêm ~10 sản phẩm mẫu cho cửa hàng demo PEACEMART
+
+006 – Trang người dùng + khách vãng lai + lỗ từ thiện có tiền + nhật ký:
+  users: password_hash, card_balance (thẻ voucher), suspend_reason
+  transactions: is_guest, guest_phone, phone_verified, source thêm 'camera'
+  payouts: source, is_guest, guest_phone, phone_verified, is_auto, ref; method thêm 'card'; station_id cho phép NULL (web)
+  vouchers.guest_phone; orders: card_user_id, card_amount, ref
+  bảng mới: balance_log, otp_codes, card_codes, activity_logs
+  settings: otp_timeout_sec; payout_timeout_sec 60 -> 30 (chỉ khi còn là giá trị cũ 60)
+  Không xóa dữ liệu nào. Các lượt bỏ lỗ từ thiện cũ giữ nguyên 0đ, được đánh dấu là khách vãng lai.
 """
 import sys
 from pathlib import Path
@@ -54,7 +63,8 @@ def tables(conn):
     return {r[0] for r in conn.execute(text("SHOW TABLES"))}
 
 
-NEW_TABLES = ("merchants", "vouchers", "payouts", "security_events", "products", "orders", "order_items")
+NEW_TABLES = ("merchants", "vouchers", "payouts", "security_events", "products", "orders", "order_items",
+              "balance_log", "otp_codes", "card_codes", "activity_logs")
 
 
 def create_new_tables(conn) -> list[str]:
@@ -189,7 +199,9 @@ def migrate_003(conn, delete_old_users: bool) -> list[str]:
             done.append(f"settings.{key}")
     if conn.execute(text("UPDATE settings SET value = '60', "
                          "description = 'Hết giờ không chọn thì giữ tiền vào số dư (giây)' "
-                         "WHERE `key` = 'payout_timeout_sec' AND value = '30'")).rowcount:
+                         "WHERE `key` = 'payout_timeout_sec' AND value = '30' "
+                         # đã lên bản 006 (30 giây là giá trị mới) thì không đổi ngược
+                         "AND NOT EXISTS (SELECT 1 FROM (SELECT `key` FROM settings) s WHERE s.`key` = 'otp_timeout_sec')")).rowcount:
         done.append("settings.payout_timeout_sec 30 -> 60 (có thêm bước nhập STK)")
     return done
 
@@ -261,6 +273,71 @@ def migrate_005(conn) -> list[str]:
     return done
 
 
+def add_columns(conn, table: str, specs: dict[str, str]) -> list[str]:
+    have, done = columns(conn, table), []
+    for name, ddl in specs.items():
+        if name not in have:
+            conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
+            done.append(f"{table}.{name}")
+    return done
+
+
+def column_type(conn, table: str, column: str) -> str:
+    return str(conn.execute(text("SELECT COLUMN_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() "
+                                 "AND TABLE_NAME = :t AND COLUMN_NAME = :c"), {"t": table, "c": column}).scalar())
+
+
+def migrate_006(conn) -> list[str]:
+    flag = "TINYINT(1) NOT NULL DEFAULT 0"
+    first = "is_guest" not in columns(conn, "transactions")
+    done = add_columns(conn, "users", {
+        "password_hash": "VARCHAR(255) NULL AFTER name",
+        "card_balance": "BIGINT UNSIGNED NOT NULL DEFAULT 0 AFTER balance",
+        "suspend_reason": "VARCHAR(255) NULL AFTER is_active"})
+    done += add_columns(conn, "transactions", {
+        "is_guest": f"{flag} AFTER user_id", "guest_phone": "VARCHAR(15) NULL AFTER is_guest",
+        "phone_verified": f"{flag} AFTER guest_phone"})
+    if "camera" not in column_type(conn, "transactions", "source"):
+        conn.execute(text("ALTER TABLE transactions MODIFY source ENUM('tray','slot','camera') NOT NULL DEFAULT 'tray'"))
+        done.append("transactions.source + camera")
+    if first:     # lỗ từ thiện từ trước tới nay không cần đăng nhập -> khách vãng lai (số tiền giữ nguyên 0đ)
+        n = conn.execute(text("UPDATE transactions SET is_guest = 1 WHERE source = 'slot' AND user_id IS NULL")).rowcount
+        done.append(f"{n} lượt bỏ lỗ từ thiện cũ -> khách vãng lai")
+    done += add_columns(conn, "payouts", {
+        "source": "ENUM('tray','slot','web') NOT NULL DEFAULT 'tray' AFTER method", "is_guest": f"{flag} AFTER source",
+        "guest_phone": "VARCHAR(15) NULL AFTER is_guest", "phone_verified": f"{flag} AFTER guest_phone",
+        "is_auto": f"{flag} AFTER phone_verified", "ref": "VARCHAR(40) NULL UNIQUE AFTER is_auto"})
+    if "'card'" not in column_type(conn, "payouts", "method"):
+        conn.execute(text("ALTER TABLE payouts MODIFY method ENUM('transfer','charity','voucher','card') NOT NULL, "
+                          "MODIFY station_id TINYINT UNSIGNED NULL"))
+        done.append("payouts.method + card, station_id NULL")
+    done += add_columns(conn, "vouchers", {"guest_phone": "VARCHAR(15) NULL AFTER station_id"})
+    done += add_columns(conn, "orders", {
+        "card_user_id": "INT UNSIGNED NULL AFTER voucher_lost",
+        "card_amount": "INT UNSIGNED NOT NULL DEFAULT 0 AFTER card_user_id",
+        "ref": "VARCHAR(40) NULL UNIQUE AFTER cash_amount"})
+    if "fk_or_card_user" not in fks(conn, "orders"):
+        conn.execute(text("ALTER TABLE orders ADD CONSTRAINT fk_or_card_user FOREIGN KEY (card_user_id) "
+                          "REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"))
+        done.append("orders.fk_or_card_user")
+    done += create_new_tables(conn)
+    # sao kê bắt đầu từ bản này: người đang có số dư mà chưa có dòng nào thì ghi 1 dòng mở đầu
+    n = conn.execute(text("INSERT INTO balance_log (user_id, wallet, kind, amount, balance_after, note) "
+                          "SELECT id, 'balance', 'opening', balance, balance, 'Số dư có trước khi nâng cấp hệ thống' "
+                          "FROM users u WHERE balance > 0 "
+                          "AND NOT EXISTS (SELECT 1 FROM balance_log b WHERE b.user_id = u.id)")).rowcount
+    if n:
+        done.append(f"{n} dòng số dư mở đầu")
+    if conn.execute(text("INSERT IGNORE INTO settings (`key`, `value`, description) VALUES ('otp_timeout_sec', '60', "
+                         "'Thời gian chờ ở màn hình nhập OTP của trạm (giây)')")).rowcount:
+        done.append("settings.otp_timeout_sec")
+        if conn.execute(text("UPDATE settings SET `value` = '30', description = 'Không thao tác: vãng lai tự góp từ "
+                             "thiện, có tài khoản tự cộng số dư (giây)' WHERE `key` = 'payout_timeout_sec' "
+                             "AND `value` = '60'")).rowcount:
+            done.append("settings.payout_timeout_sec 60 -> 30")
+    return done
+
+
 def migrate(url: str = Config.SQLALCHEMY_DATABASE_URI, delete_old_users: bool = False) -> list[str]:
     engine = create_engine(url)
     with engine.begin() as conn:
@@ -272,6 +349,8 @@ def migrate(url: str = Config.SQLALCHEMY_DATABASE_URI, delete_old_users: bool = 
         done += migrate_004(conn)
     with engine.begin() as conn:
         done += migrate_005(conn)
+    with engine.begin() as conn:
+        done += migrate_006(conn)
     return done
 
 

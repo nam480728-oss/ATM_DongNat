@@ -40,12 +40,13 @@ class YoloDetector(Detector):
         self.model.predict(Image.new("RGB", (640, 480)), imgsz=imgsz, device=self.device, verbose=False)  # nạp sẵn GPU
 
     def detect(self, frame: Frame, conf_bottle_can: float | None = None, conf_other: float | None = None,
-               imgsz: int | None = None) -> list[Detection]:
-        """conf_*: ghi đè ngưỡng cho 1 lần gọi (API /api/scan dùng để thử model), mặc định theo cấu hình."""
+               imgsz: int | None = None, one_box: bool = False) -> list[Detection]:
+        """conf_*: ghi đè ngưỡng cho 1 lần gọi (API /api/scan dùng để thử model), mặc định theo cấu hình.
+        one_box: mỗi vật chỉ giữ 1 khung chắc nhất, kể cả khi model phân vân giữa 2 nhãn."""
         t_pm = self.conf_bottle_can if conf_bottle_can is None else conf_bottle_can
         t_o = self.conf_other if conf_other is None else conf_other
         result = self.model.predict(frame.image, imgsz=imgsz or self.imgsz, conf=min(t_pm, t_o),
-                                    device=self.device, verbose=False)[0]
+                                    device=self.device, verbose=False, agnostic_nms=one_box, iou=0.5 if one_box else 0.7)[0]
         names = result.names
         dets = []
         for xyxy, c, s in zip(result.boxes.xyxy.tolist(), result.boxes.cls.tolist(), result.boxes.conf.tolist()):

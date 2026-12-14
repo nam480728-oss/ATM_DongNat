@@ -1,6 +1,6 @@
 // Cơ cấu bên trong trạm:
 //   khay ngăn kéo (người dùng rút ra bỏ rác; rung; camera khay nhìn xuống: quét tính tiền + vẽ khung cho tay gắp)
-//   -> giàn XY + tay gắp 2 ngón lùa vật qua mép trái -> phễu hình nón (cánh loe rộng được)
+//   -> nắp trái khay ngả thành máng, giàn trượt gắp từng vật thả lên máng -> phễu hình nón (cánh loe rộng được)
 //   -> băng chuyền (camera băng chuyền, thanh gạt chai trước, thanh gạt lon sau) -> xe thùng chứa.
 // Mesh hộp gắn userData.phys = 'fixed' | 'kin' -> physics.js tự tạo khối va chạm (kin = bám theo mesh khi chuyển động).
 import * as THREE from 'three';
@@ -8,15 +8,17 @@ import { D } from './dims.js';
 import { M, emissive } from './materials.js';
 import { box, cyl, plane, rbox, texMat } from './helpers.js';
 import { labelTexture } from './textures.js';
+import { buildGantry } from './gantry.js';
+import { bakeStatic } from '../city/merge.js';
 
 export const SCAN_LAYER = 1;
-const TR = D.TRAY, F = D.FUNNEL, B = D.BELT, BN = D.BINS, G = D.GANTRY;
+const TR = D.TRAY, F = D.FUNNEL, B = D.BELT, BN = D.BINS;
 export const TRAY_CZ = (TR.z1 + TR.z2) / 2;
 
 // Camera: vị trí, điểm nhìn, hướng "lên" của ảnh, góc nhìn dọc, độ phân giải
 // (camera khay: mép trái ảnh = phía phễu -> app/config.py FUNNEL_IMG = (0, 0.5))
 export const CAMS = {
-  tray: { pos: [TR.x, D.CAM_Y, TRAY_CZ], target: [TR.x, TR.y, TRAY_CZ], up: [0, 0, -1], fov: 46, w: 1280, h: 960 },
+  tray: { pos: [TR.x, D.CAM_Y, TRAY_CZ], target: [TR.x, TR.y, TRAY_CZ], up: [0, 0, -1], fov: 33.5, w: 1280, h: 960 },
   belt: { pos: [B.camX, B.y + 0.27, B.z], target: [B.camX, B.y, B.z], up: [0, 0, -1], fov: 60, w: 640, h: 480 },
 };
 
@@ -91,14 +93,32 @@ export function buildInterior() {
   const wallMat = new THREE.MeshStandardMaterial({ color: 0x9aa5b1, roughness: 0.35, metalness: 0.75 });
   tray.add(phys(box(0.012, WH, dz, wallMat, { x: hw - 0.006, y: WH / 2, z: cz }), 'kin'));                     // vách phải
   tray.add(phys(box(TR.w, WH, 0.012, wallMat, { y: WH / 2, z: TR.z1 + 0.006 }), 'kin'));                     // vách sau (rút ra = bịt ô cửa)
-  // vách trái = cửa lật, bản lề ở mép mặt khay: đóng = đứng thẳng; mở = lật xuống 180° áp sát ngoài miệng phễu
+  // vách trái = nắp ngả, bản lề ở mép mặt khay: đóng = đứng thẳng; hạ = ngả ra ngoài thành máng dốc xuống phễu
   const gate = new THREE.Group();
   gate.name = 'trayGate';
   gate.position.set(-hw, 0, 0);
-  gate.add(phys(box(0.012, WH, dz, wallMat, { x: 0.006, y: WH / 2, z: cz }), 'kin'));
-  const hingeBar = cyl(0.007, 0.007, dz, M.steel, { y: 0.002, z: cz });
+  const GW = dz - 0.004;
+  const gateMat = new THREE.MeshStandardMaterial({ color: 0xc3ccd4, roughness: 0.22, metalness: 0.85 });
+  const gatePlate = phys(box(0.01, WH, GW, gateMat, { x: 0.005, y: WH / 2, z: cz }), 'kin');
+  gatePlate.userData.friction = 0.03;
+  gate.add(gatePlate);
+  for (const sz of [-1, 1]) {
+    gate.add(phys(box(0.02, WH, 0.006, gateMat, { x: 0.018, y: WH / 2, z: cz + sz * (GW / 2 - 0.003) }), 'kin'));      // gờ mép máng
+    const rib = phys(box(0.022, WH * 0.9, 0.008, M.green, { x: 0.019, y: WH * 0.5, z: cz + sz * 0.185 }), 'kin');      // gờ chụm về giữa phễu
+    rib.rotation.x = -sz * 0.4;
+    rib.userData.friction = 0.05;
+    gate.add(rib);
+    gate.add(box(0.016, 0.05, 0.03, M.trim, { x: -0.006, y: 0.2, z: cz + sz * 0.215 }));                               // tai bắt xy-lanh
+  }
+  for (const y of [0.07, 0.15, 0.23]) gate.add(box(0.006, 0.012, GW - 0.06, M.steel, { x: -0.003, y, z: cz }));        // gân tăng cứng mặt ngoài
+  const hingeBar = cyl(0.008, 0.008, dz, M.steel, { x: 0.002, y: -0.007, z: cz });
   hingeBar.rotation.x = Math.PI / 2;
   gate.add(hingeBar);
+  for (let i = 0; i < 5; i++) {                                                                                       // cối bản lề
+    const k = cyl(0.011, 0.011, 0.035, M.trim, { x: 0.002 - hw, y: -0.007, z: TR.z1 + 0.05 + i * (dz - 0.1) / 4 });
+    k.rotation.x = Math.PI / 2;
+    tray.add(k);
+  }
   tray.add(gate);
   // đáy hộp dưới mặt khay (kín từ dưới lên tới mép dưới ô cửa)
   const under = D.DOOR.y1 - TR.y + 0.004;
@@ -143,12 +163,15 @@ export function buildInterior() {
   const funnel = new THREE.Group();
   funnel.name = 'funnel';
   const funnelMat = new THREE.MeshStandardMaterial({ color: 0xb4c0ca, roughness: 0.28, metalness: 0.9, side: THREE.DoubleSide });
-  // Hộp nối khay -> phễu: tấm phẳng khoét lỗ tròn đúng miệng phễu + vách nghiêng cao tới mép vách khay.
-  // Mép phải hộp trùng mép trái khay (cửa lật), nên vật lùa qua chỉ có đường rơi vào phễu.
+  const acrylic = new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.1, metalness: 0, transparent: true, opacity: 0.16,
+    depthWrite: false, side: THREE.DoubleSide });
+  // Hộp nối khay -> phễu: vách mica quanh nắp ngả, đáy là tấm inox khoét lỗ tròn đúng miệng phễu, 2 tấm nghiêng dồn rác vào giữa.
   {
-    const top = TR.y + TR.wall, xL = F.x - F.rMouth - 0.012, xR = TR.x - TR.w / 2 - 0.014;   // khe 1,4 cm cho cửa lật thõng xuống
+    const top = TR.y + TR.wall, xL = F.x - F.rMouth - 0.012, xR = TR.x - TR.w / 2 - 0.014;
+    const z1 = TR.z1 - 0.006, z2 = TR.z2 + 0.004;
+    const tipX = TR.x - TR.w / 2 - Math.cos(THREE.MathUtils.degToRad(TR.gateFall)) * TR.wall;      // mép dưới của nắp khi đã ngả
     const shape = new THREE.Shape();
-    shape.moveTo(xL, TR.z1); shape.lineTo(xR, TR.z1); shape.lineTo(xR, TR.z2); shape.lineTo(xL, TR.z2); shape.lineTo(xL, TR.z1);
+    shape.moveTo(xL, z1); shape.lineTo(xR, z1); shape.lineTo(xR, z2); shape.lineTo(xL, z2); shape.lineTo(xL, z1);
     const hole = new THREE.Path();
     hole.absarc(F.x, F.z, F.rMouth, 0, Math.PI * 2, true);
     shape.holes.push(hole);
@@ -162,24 +185,66 @@ export function buildInterior() {
     funnel.add(lip);
     // 4 góc vuông quanh lỗ tròn: khối va chạm ẩn xoay 45° tiếp tuyến miệng phễu (vật không kẹt ở góc)
     for (const [ax, az] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
-      const ang = Math.atan2(az, ax), rc = F.rMouth + 0.03;      // nhỏ, không nhô ra ngoài vách nghiêng (không thành "kệ")
+      const ang = Math.atan2(az, ax), rc = F.rMouth + 0.03;
       const c = solid(0.08, 0.012, 0.06, { x: F.x + Math.cos(ang) * rc, y: F.mouth - 0.006, z: F.z + Math.sin(ang) * rc });
       c.rotation.y = -ang + Math.PI / 2;
       funnel.add(c);
     }
-    // vách nghiêng sau / trước (từ mép vách khay chụm xuống mép miệng phễu) + vách trái đứng
-    const sh = top - F.mouth;
-    for (const [zTop, zBot] of [[TR.z1 + 0.006, F.z - F.rMouth], [TR.z2 - 0.006, F.z + F.rMouth]]) {
-      const len = Math.hypot(sh, zTop - zBot);
-      const w = phys(box(xR - xL, len, 0.008, funnelMat, { x: (xL + xR) / 2, y: (top + F.mouth) / 2, z: (zTop + zBot) / 2 }));
-      w.rotation.x = Math.atan2(zTop - zBot, sh);
+    const sh = top - F.mouth, ym = (top + F.mouth) / 2, xm = (xL + xR) / 2;
+    for (const z of [z1, z2]) funnel.add(phys(box(xR - xL, sh, 0.005, acrylic, { x: xm, y: ym, z })));
+    const left = phys(box(0.006, sh, z2 - z1, acrylic, { x: xL - 0.003, y: ym, z: TRAY_CZ }));
+    left.userData.friction = 0.04;
+    funnel.add(left);
+    // 2 tấm inox nghiêng bên trái mép nắp: dồn rác từ 2 góc vào giữa miệng phễu
+    const sTop = F.mouth + 0.22, sw = tipX - 0.012 - xL;
+    for (const [zTop, zBot] of [[z1 + 0.004, F.z - F.rMouth], [z2 - 0.004, F.z + F.rMouth]]) {
+      const len = Math.hypot(sTop - F.mouth, zTop - zBot);
+      const w = phys(box(sw, len, 0.006, funnelMat, { x: xL + sw / 2, y: (sTop + F.mouth) / 2, z: (zTop + zBot) / 2 }));
+      w.rotation.x = Math.atan2(zTop - zBot, sTop - F.mouth);
       w.userData.friction = 0.04;
       funnel.add(w);
     }
-    funnel.add(phys(box(0.008, sh, TR.z2 - TR.z1, funnelMat, { x: xL - 0.004, y: (top + F.mouth) / 2, z: TRAY_CZ })));
-    funnel.add(box(xR - xL + 0.02, 0.012, 0.012, M.steel, { x: (xL + xR) / 2, y: top, z: TR.z1 + 0.006 }));
-    funnel.add(box(xR - xL + 0.02, 0.012, 0.012, M.steel, { x: (xL + xR) / 2, y: top, z: TR.z2 - 0.006 }));
+    // khung quanh hộp
+    for (const y of [top, F.mouth]) {
+      for (const z of [z1, z2]) funnel.add(box(xR - xL + 0.016, 0.012, 0.012, M.steel, { x: xm, y, z }));
+      funnel.add(box(0.012, 0.012, z2 - z1, M.steel, { x: xL - 0.003, y, z: TRAY_CZ }));
+    }
+    for (const z of [z1, z2]) for (const x of [xL - 0.003, xR]) funnel.add(box(0.012, sh, 0.012, M.steel, { x, y: ym, z }));
   }
+
+  // ---- 2 xy-lanh hạ / kéo nắp khay (thân gắn dưới hộp phễu, đầu cần bắt vào tai ở mặt ngoài của nắp)
+  const rams = [-1, 1].map((sz) => {
+    const g0 = new THREE.Group();
+    const base = new THREE.Vector3(TR.x - TR.w / 2 - 0.028, F.mouth - 0.055, TRAY_CZ + sz * 0.215);
+    g0.position.copy(base);
+    const arm = new THREE.Group();
+    arm.add(cyl(0.015, 0.015, 0.125, M.trim, { y: 0.0625, seg: 18 }), cyl(0.0165, 0.0165, 0.012, M.green, { y: 0.12, seg: 18 }),
+      cyl(0.0165, 0.0165, 0.012, M.steel, { y: 0.008, seg: 18 }));
+    const r1 = cyl(0.010, 0.010, 0.16, M.steel, { seg: 14 }), r2 = cyl(0.006, 0.006, 0.16, M.steel, { seg: 12 });
+    const eye = cyl(0.011, 0.011, 0.02, M.trim, { seg: 14 });
+    eye.rotation.x = Math.PI / 2;
+    arm.add(r1, r2, eye);
+    g0.add(arm, box(0.03, 0.03, 0.03, M.steel));
+    g.add(g0);
+    return { base, arm, r1, r2, eye };
+  });
+  /** Nắp khay: t = 0 đứng thẳng (khay kín 4 phía), t = 1 ngả thành máng trượt xuống phễu */
+  const gateFall = Math.PI / 2 + THREE.MathUtils.degToRad(TR.gateFall);
+  const gateState = { t: 0 };
+  function setGate(t) {
+    gateState.t = t;
+    const a = t * gateFall;
+    gate.rotation.z = a;
+    const px = TR.x - hw - Math.sin(a) * 0.2 - Math.cos(a) * 0.012, py = TR.y + Math.cos(a) * 0.2 - Math.sin(a) * 0.012;
+    for (const r of rams) {
+      const dx = px - r.base.x, dy = py - r.base.y, len = Math.hypot(dx, dy);
+      r.arm.rotation.z = -Math.atan2(dx, dy);
+      r.eye.position.y = len;
+      r.r2.position.y = len - 0.08;                                          // cần trong
+      r.r1.position.y = Math.max(0.05, Math.min(len - 0.14, 0.19) - 0.03);   // cần ngoài (2 tầng)
+    }
+  }
+  setGate(0);
   const PL = Math.hypot(F.rMouth - F.rNeck, F.mouth - F.neck);    // chiều dài cánh
   const NP = 16, wTop = (2 * Math.PI * F.rMouth) / NP * 1.18;
   const petals = [];
@@ -210,9 +275,7 @@ export function buildInterior() {
   }
   // Dưới cổ phễu: ống mica ngắn (vật rơi không nảy ra ngoài) + MÁNG TRƯỢT nghiêng về phía +X:
   // chai rơi đứng chạm máng sẽ đổ xuôi theo chiều băng -> nằm dọc băng (không kẹt chéo giữa 2 vách).
-  const acrylic = new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.1, metalness: 0, transparent: true, opacity: 0.16,
-    depthWrite: false, side: THREE.DoubleSide });
-  const SL = { xa: F.x - 0.17, ya: 0.605, xb: -0.42, yb: 0.56 };   // chỗ vật rơi thấp hơn cổ phễu > chai dài nhất (31 cm)
+  const SL = { xa: F.x - 0.17, ya: B.y + 0.085, xb: -0.42, yb: B.y + 0.04 };   // chỗ vật rơi thấp hơn cổ phễu > chai dài nhất (31 cm)
   const tubeY1 = SL.ya + 0.02, tubeH = F.neck - tubeY1, tubeY = tubeY1 + tubeH / 2, dw = 0.27;
   for (const sz of [-1, 1]) funnel.add(phys(box(dw, tubeH, 0.006, acrylic, { x: F.x, y: tubeY, z: B.z + sz * (B.w / 2 - 0.004) })));
   funnel.add(phys(box(0.006, tubeH, B.w, acrylic, { x: F.x - dw / 2, y: tubeY, z: B.z })));
@@ -230,6 +293,17 @@ export function buildInterior() {
       w.rotation.z = ang;
       funnel.add(w);
     }
+    // rèm cao su cuối máng: hãm vật lại trước khi lên băng
+    const hang = new THREE.MeshStandardMaterial({ color: 0x1b1f24, roughness: 0.9 });
+    const bar = cyl(0.006, 0.006, B.w + 0.02, M.steel, { x: SL.xb + 0.004, y: B.y + 0.19, z: B.z, seg: 12 });
+    bar.rotation.x = Math.PI / 2;
+    funnel.add(bar);
+    for (const sz of [-1, 1]) funnel.add(box(0.01, 0.17, 0.01, M.steel, { x: SL.xb + 0.004, y: B.y + 0.105, z: B.z + sz * (B.w / 2 + 0.008) }));
+    for (let i = 0; i < 8; i++) {
+      const s = box(0.003, 0.125, B.w / 8 - 0.003, hang, { x: SL.xb + 0.006 + (i % 2) * 0.004, y: B.y + 0.125, z: B.z - B.w / 2 + (i + 0.5) * B.w / 8 });
+      s.rotation.z = 0.12;
+      funnel.add(s);
+    }
     for (const x of [SL.xa + 0.03, SL.xb - 0.03]) {            // chân đỡ máng
       const y = SL.ya + (x - SL.xa) / (SL.xb - SL.xa) * (SL.yb - SL.ya);
       funnel.add(box(0.012, y - B.y - 0.01, 0.012, M.steel, { x, y: (y + B.y + 0.01) / 2, z: B.z + B.w / 2 + 0.01 }));
@@ -244,57 +318,9 @@ export function buildInterior() {
   }
   setFunnel(F.rNeck);
 
-  // ================================================================ GIÀN XY + TAY GẮP 2 NGÓN
-  const railZ = [TR.z1 - 0.03, D.FRONT - D.T - 0.025];
-  for (const z of railZ) add(box(1.22, 0.03, 0.03, M.steel, { x: 0.15, y: G.y, z }));
-  for (const z of railZ) for (const x of [-0.45, 0.75]) add(box(0.03, D.TOP - 0.03 - G.y, 0.03, M.trim, { x, y: (D.TOP - 0.03 + G.y) / 2, z }));
-  const bridge = new THREE.Group();
-  bridge.name = 'gantryBridge';
-  bridge.position.set(G.park, G.y, 0);
-  bridge.add(box(0.05, 0.035, railZ[1] - railZ[0] + 0.06, new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4, metalness: 0.4 }),
-    { y: 0.03, z: (railZ[0] + railZ[1]) / 2 }));
-  const head = new THREE.Group();
-  head.name = 'gantryHead';
-  head.position.z = TRAY_CZ;
-  head.add(box(0.08, 0.06, 0.07, M.trim));
-  head.add(cyl(0.022, 0.022, 0.12, M.steel, { y: -0.08 }));          // xy-lanh ngoài (cố định)
-  bridge.add(head);
-  const hub = new THREE.Group();
-  hub.name = 'gripperHub';
-  head.add(hub);
-  const rod = cyl(0.012, 0.012, 1, M.steel);
-  head.add(rod);
-  hub.add(cyl(0.03, 0.03, 0.03, M.trim, { y: 0.095 }));
-  const fingerMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.45, metalness: 0.2 });
-  const fingers = [-1, 1].map((sz) => {
-    const f = new THREE.Group();
-    f.add(box(0.17, 0.08, 0.012, fingerMat, { y: 0.04 }));
-    f.add(box(0.03, 0.03, 0.03, M.trim, { y: 0.095 }));
-    hub.add(f);
-    return { g: f, sz };
-  });
-  const bars = [-1, 1].map((sx) => { const b = box(0.02, 0.012, 1, M.trim, { x: sx * 0.07, y: 0.105 }); hub.add(b); return b; });
-  g.add(bridge);
-  const grip = {
-    bridge, head, hub,
-    /** đáy ngón tay ở độ cao y (tọa độ trạm) */
-    setBottom(y) {
-      const local = y - G.y;
-      hub.position.y = local;
-      const top = -0.14, len = Math.max(0.01, top - local - 0.11);
-      rod.scale.y = len;
-      rod.position.y = top - len / 2;
-      grip.bottom = y;
-    },
-    /** khoảng cách 2 ngón (m) */
-    setSpread(s) {
-      fingers.forEach(({ g: f, sz }) => { f.position.z = sz * s / 2; });
-      bars.forEach((b) => { b.scale.z = s; });
-      grip.spread = s;
-    },
-  };
-  grip.setBottom(G.y - 0.22);
-  grip.setSpread(0.16);
+  // ================================================================ GIÀN TRƯỢT + TAY GẮP (gantry.js)
+  const { group: gantry, grip } = buildGantry();
+  g.add(gantry);
 
   // ================================================================ BĂNG CHUYỀN
   const tex = beltTexture();
@@ -324,6 +350,7 @@ export function buildInterior() {
   const rollers = [B.x1, B.x2].map((x) => {
     const r = cyl(0.022, 0.022, B.w + 0.01, M.steel, { x, y: B.y - 0.022, z: B.z, seg: 20 });
     r.rotation.x = Math.PI / 2;
+    r.userData.live = true;               // con lăn xoay theo băng
     return add(r);
   });
   for (const [x, sides] of [[B.x1 + 0.06, [-1, 1]], [-0.25, [-1, 1]], [0.44, [1]], [B.x2 - 0.04, [1]]]) for (const sz of sides) {
@@ -379,6 +406,7 @@ export function buildInterior() {
       color: kind === 'bottle' ? 0x9ad0ec : kind === 'can' ? 0xc0c7cf : 0x8b7d6b, roughness: 0.5, metalness: kind === 'can' ? 0.6 : 0.1,
     }), { x: cx, y: BN.y1, z: czb });
     fill.scale.y = 0.0001;
+    fill.userData.live = true;            // cao dần theo mức đầy
     fill.userData.base = { y1: BN.y1 + t, h: h - 0.06 };
     cart.add(fill);
     fills[kind] = fill;
@@ -436,24 +464,38 @@ export function buildInterior() {
 
   // ---- Tủ điện điều khiển (phía sau, trên cao) ----
   const cab = new THREE.Group();
-  cab.add(rbox(0.5, 0.55, 0.22, 0.01, new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.5, metalness: 0.4 }), { x: 0.3, y: 1.85, z: -0.5 }));
-  for (let i = 0; i < 6; i++) cab.add(box(0.3, 0.008, 0.004, M.trim, { x: 0.3, y: 1.68 + i * 0.03, z: -0.388 }));
-  cab.add(box(0.04, 0.012, 0.004, emissive(0x22c55e, 1.2), { x: 0.48, y: 2.06, z: -0.388 }));
+  cab.add(rbox(0.5, 0.55, 0.22, 0.01, new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.5, metalness: 0.4 }), { x: 0.3, y: 2.05, z: -0.5 }));
+  for (let i = 0; i < 6; i++) cab.add(box(0.3, 0.008, 0.004, M.trim, { x: 0.3, y: 1.88 + i * 0.03, z: -0.388 }));
+  cab.add(box(0.04, 0.012, 0.004, emissive(0x22c55e, 1.2), { x: 0.48, y: 2.26, z: -0.388 }));
   add(cab);
 
   // ---- Đèn trong trạm (thấy cơ cấu khi bật cắt vách) ----
-  for (const [x, y, z] of [[0.25, 2.2, 0.3], [-0.2, 1.05, 0.1], [0.3, 0.75, -0.3]]) {
+  for (const [x, y, z] of [[0.25, 2.5, 0.3], [-0.2, 1.05, 0.1], [0.3, 0.7, -0.3]]) {
     const l = new THREE.PointLight(0xfff7e6, 0.8, 2.4, 2);
     l.position.set(x, y, z);
     g.add(l);
   }
 
+  // Gộp các chi tiết đứng yên so với cụm của nó (không va chạm, không tên) -> ít lệnh vẽ hơn. Cụm gốc tách phần thấp / cao
+  // vì interiorCull ẩn riêng phần thấp.
+  const bb = new THREE.Box3();
+  for (const grp of [g, funnel, tray, gate, front, cart]) {
+    const parts = grp.children.filter((o) => o.isMesh && !o.userData.phys && !o.userData.live && !o.name && o.visible
+      && !Array.isArray(o.material) && !o.material.transparent && o.layers.mask === 1);
+    const low = grp === g ? parts.filter((o) => bb.setFromObject(o).max.y < D.DOOR.y1 - 0.05) : [];
+    for (const list of [low, parts.filter((o) => !low.includes(o))]) {
+      if (list.length < 2) continue;
+      const tmp = new THREE.Group();
+      tmp.add(...list);
+      grp.add(bakeStatic(tmp));
+    }
+  }
   g.traverse((o) => { if (o.isMesh && !o.material.transparent) { o.castShadow = true; o.receiveShadow = true; } });
   liner.castShadow = liner.receiveShadow = false;
 
   return {
     group: g, rigs,
-    drawer, tray, gate, inner: trayInner,
+    drawer, tray, gate: { set: setGate, state: gateState }, inner: trayInner,
     funnel: { group: funnel, set: setFunnel, state: funnelState },
     grip, belt: { tex, surface, rollers }, pushers, cart, fills, floors,
   };

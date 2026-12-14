@@ -91,6 +91,12 @@ def create_station(name: str, data: dict) -> Station:
     return st
 
 
+def fill_level(st: Station) -> dict:
+    """Mức đầy của trạm: dưới 70% còn trống, 70–90% sắp đầy, trên 90% cần đổ ngay."""
+    pct = min(100, round(100 * st.storage_count / st.storage_capacity)) if st.storage_capacity else 0
+    return {"percent": pct, "level": "full" if st.is_full or pct > 90 else "high" if pct >= 70 else "ok"}
+
+
 def station_info(st: Station) -> dict:
     """Thông tin nhận dạng + địa chỉ (dùng cho màn hình trạm, trang mô phỏng, admin)."""
     return {

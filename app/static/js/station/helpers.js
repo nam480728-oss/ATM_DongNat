@@ -39,17 +39,6 @@ export function texMat(texture, { emissive = 0, roughness = 0.5, transparent = f
   return m;
 }
 
-/** Hộp hở 1 mặt (mặt +Z hở) – dùng làm lòng hốc / thân ngăn kéo. */
-export function openBox(w, h, d, t, mat, { openTop = false } = {}) {
-  const g = new THREE.Group();
-  g.add(box(w, t, d, mat, { y: t / 2, z: -d / 2 }));                       // đáy
-  if (!openTop) g.add(box(w, t, d, mat, { y: h - t / 2, z: -d / 2 }));     // nóc
-  g.add(box(t, h, d, mat, { x: -w / 2 + t / 2, y: h / 2, z: -d / 2 }));    // trái
-  g.add(box(t, h, d, mat, { x: w / 2 - t / 2, y: h / 2, z: -d / 2 }));     // phải
-  g.add(box(w, h, t, mat, { y: h / 2, z: -d + t / 2 }));                   // hậu
-  return g;
-}
-
 export function enableShadows(obj) {
   obj.traverse((o) => {
     if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }

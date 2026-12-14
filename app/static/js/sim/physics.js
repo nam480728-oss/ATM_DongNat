@@ -129,15 +129,32 @@ export async function setupPhysics(ctx) {
     }
   }
   function conveyor() {
-    if (!P.beltRunning) return;
     for (const [, b] of P.items) {
       if (!b.isDynamic()) continue;
       const t = b.translation();
+      // rèm cao su cuối máng trượt: hãm vật vừa trượt xuống, không cho lăn vọt qua camera
+      if (t.x > B.curtain && t.x < B.camX + 0.12 && Math.abs(t.z - B.z) < B.w / 2 + 0.02 && t.y < B.y + 0.16 && t.y > B.y - 0.02) {
+        const v = b.linvel(), top = P.beltRunning ? B.speed : 0;
+        if (v.x > top) b.setLinvel({ x: top + (v.x - top) * 0.7, y: v.y, z: v.z * 0.9 }, true);
+      }
+      if (!P.beltRunning) {
+        // băng đứng yên chờ camera / thanh gạt: vật nằm yên trên mặt cao su, không tự lăn qua mép vào nhầm thùng
+        if (!P.pushing && t.x > B.curtain && t.x < B.x2 && Math.abs(t.z - B.z) < B.w / 2 + 0.02 && t.y < B.y + 0.13 && t.y > B.y - 0.02) {
+          const v = b.linvel(), w = b.angvel();
+          b.setLinvel({ x: v.x * 0.8, y: v.y, z: v.z * 0.8 }, true);
+          b.setAngvel({ x: w.x * 0.8, y: w.y * 0.8, z: w.z * 0.8 }, true);
+        }
+        continue;
+      }
       if (t.x < B.x1 - 0.02 || t.x > B.x2 + 0.01 || Math.abs(t.z - B.z) > B.w / 2 + 0.02 || t.y > B.y + 0.13 || t.y < B.y - 0.02) continue;
       const v = b.linvel();
       // qua tấm gạt chéo cuối băng: vật bị lái sang mép -Z, rơi vào thùng 'khác'
       if (t.x > B.endX - 0.16 + (B.z + B.w / 2 - t.z) * 1.15) b.setLinvel({ x: B.speed * 0.25, y: v.y, z: -B.speed }, true);
-      else b.setLinvel({ x: B.speed, y: v.y, z: v.z * 0.9 }, true);
+      else {                                                   // mặt băng lòng máng: kéo vật về giữa, chỉ thanh gạt mới đẩy ra mép
+        b.setLinvel({ x: B.speed, y: v.y, z: THREE.MathUtils.clamp((B.z - t.z) * 4, -0.15, 0.15) }, true);
+        const w = b.angvel();
+        b.setAngvel({ x: w.x * 0.7, y: w.y * 0.7, z: w.z * 0.7 }, true);
+      }
     }
   }
 

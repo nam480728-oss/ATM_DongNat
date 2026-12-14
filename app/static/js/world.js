@@ -4,13 +4,8 @@ import * as THREE from 'three';
 
 const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...o });
 export const WM = {
-  bark: std(0x6b4f3a, { roughness: 0.95 }),
   palmBark: std(0x8b6f4e, { roughness: 0.95 }),
-  leaf: std(0x3f8f3a, { flatShading: true }),
-  leaf2: std(0x2f7a32, { flatShading: true }),
   palmLeaf: std(0x3f9142, { flatShading: true, side: THREE.DoubleSide }),
-  curb: std(0x9ca3af, { roughness: 0.9 }),
-  soil: std(0x4a3b2c, { roughness: 1 }),
   pot: std(0x57534e, { roughness: 0.8 }),
   bush: std(0x4d9a45, { roughness: 0.9, flatShading: true }),
   wood: std(0xa16207, { roughness: 0.7 }),
@@ -32,16 +27,6 @@ export function mesh(geo, mat, x = 0, y = 0, z = 0) {
   m.position.set(x, y, z);
   m.castShadow = true; m.receiveShadow = true;
   return m;
-}
-
-export function tree(x, z, scale = 1) {
-  const g = new THREE.Group();
-  g.add(mesh(new THREE.CylinderGeometry(0.07, 0.11, 2.2, 8), WM.bark, 0, 1.1, 0));
-  const blobs = [[0, 2.6, 0, 0.9], [0.55, 2.35, 0.2, 0.6], [-0.5, 2.4, -0.15, 0.65], [0.1, 3.05, -0.2, 0.6], [-0.2, 2.3, 0.45, 0.55]];
-  blobs.forEach(([bx, by, bz, r], i) => g.add(mesh(new THREE.IcosahedronGeometry(r, 1), i % 2 ? WM.leaf2 : WM.leaf, bx, by, bz)));
-  g.position.set(x, 0, z);
-  g.scale.setScalar(scale);
-  return g;
 }
 
 /** Cây dừa / cọ ven biển: thân cong (nhiều đốt nghiêng dần) + tàu lá rủ */

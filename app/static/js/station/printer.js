@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { D } from './dims.js';
 import { toast } from '../ui/toast.js';
+import { labelTexture } from './textures.js';
 
 const PW = 0.075, PH = 0.13;          // khổ phiếu (m) – giấy in nhiệt 58 mm
 
@@ -14,7 +15,7 @@ function paperTexture(v) {
   const draw = (qr) => {
     g.fillStyle = '#fbfaf7'; g.fillRect(0, 0, 300, 520);
     g.fillStyle = '#111'; g.textAlign = 'center';
-    g.font = '800 30px "Be Vietnam Pro", Arial'; g.fillText('♻ PEACE', 150, 44);
+    g.font = '800 30px "Be Vietnam Pro", Arial'; g.fillText('PEACE', 150, 44);
     g.font = '600 18px "Be Vietnam Pro", Arial'; g.fillText('VOUCHER TÁI CHẾ', 150, 70);
     g.setLineDash([6, 5]); g.beginPath(); g.moveTo(16, 86); g.lineTo(284, 86); g.stroke(); g.setLineDash([]);
     g.font = '800 46px "Be Vietnam Pro", Arial'; g.fillText(Number(v.amount).toLocaleString('vi-VN') + 'đ', 150, 138);
@@ -29,9 +30,10 @@ function paperTexture(v) {
     tex.needsUpdate = true;
   };
   draw(null);
+  tex.userData.redraw = () => draw(null);
   if (v.qr_svg) {
     const img = new Image();
-    img.onload = () => draw(img);
+    img.onload = () => { draw(img); tex.userData.redraw = () => draw(img); };
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(v.qr_svg);
   }
   return tex;
@@ -46,15 +48,13 @@ export function setupPrinter(ctx, bridge) {
   housing.position.set(S.x, slotY, F + 0.011);
   const gap = new THREE.Mesh(new THREE.PlaneGeometry(0.095, 0.004), new THREE.MeshBasicMaterial({ color: 0x000000 }));
   gap.position.set(S.x, slotY - 0.004, F + 0.0225);
-  const lc = document.createElement('canvas'); lc.width = 256; lc.height = 40;
-  const lg = lc.getContext('2d'); lg.fillStyle = '#1f2933'; lg.fillRect(0, 0, 256, 40);
-  lg.fillStyle = '#fde68a'; lg.font = '700 22px "Be Vietnam Pro", Arial'; lg.textAlign = 'center'; lg.fillText('🖨 PHIẾU VOUCHER', 128, 28);
-  const lt = new THREE.CanvasTexture(lc); lt.colorSpace = THREE.SRGBColorSpace;
+  const lt = labelTexture('PHIẾU VOUCHER', { bg: '#1f2933', fg: '#fde68a', w: 512, h: 80, size: 44 });
   const label = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.016), new THREE.MeshStandardMaterial({ map: lt, roughness: 0.6 }));
   label.position.set(S.x, slotY + 0.008, F + 0.0225);
   root.add(housing, gap, label);
 
   let paper = null;
+  window.addEventListener('peace:lang', () => paper?.mesh.material.map.userData.redraw?.());      // phiếu đang nằm ở khe in
   function removePaper() { if (!paper) return; root.remove(paper.mesh); paper.mesh.geometry.dispose(); paper.mesh.material.map.dispose(); paper.mesh.material.dispose(); paper = null; }
 
   bridge.on('print_voucher', async ({ voucher }) => {
@@ -79,7 +79,7 @@ export function setupPrinter(ctx, bridge) {
       o.connect(gn).connect(a.destination); o.start(); o.stop(a.currentTime + 1.2);
     } catch (_) { /* trình duyệt chặn âm thanh */ }
     await window.gsap.to(mesh.scale, { y: 1, duration: 1.3, ease: 'none' }).then();
-    toast('Phiếu voucher đã in – bấm vào phiếu ở khe in để cầm', 'info');
+    toast('Phiếu voucher đã in. Bấm vào phiếu ở khe in để cầm', 'info');
     return {};
   });
 
@@ -91,8 +91,9 @@ export function setupPrinter(ctx, bridge) {
     // phiếu bay về phía người cầm rồi biến mất (vào tay / ví)
     const target = root.worldToLocal(ctx.camera.position.clone().lerp(mesh.getWorldPosition(new THREE.Vector3()), 0.6));
     window.gsap.to(mesh.position, { x: target.x, y: target.y - 0.1, z: target.z, duration: 0.45, ease: 'power2.in', onComplete: removePaper });
+    if (ctx.tour?.on) return;          // phiếu của lượt Xem tự động không có thật
     ctx.shop?.add({ code: voucher.code, amount: voucher.amount, expires_at: voucher.expires_at, status: 'active' }, { paper: true });
-    toast(`Đã cầm phiếu voucher ${voucher.code} (${Number(voucher.amount).toLocaleString('vi-VN')}đ) – sang PEACE Mart bấm Quét ở quầy`, 'success');
+    toast(`Đã cầm phiếu voucher ${voucher.code} (${Number(voucher.amount).toLocaleString('vi-VN')}đ). Sang PEACE Mart, bấm Quét ở quầy`, 'success');
   }
   ctx.printer = { take, get paper() { return paper; } };
   return ctx.printer;

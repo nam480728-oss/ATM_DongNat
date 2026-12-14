@@ -9,6 +9,7 @@ import { L, STAIRS_X } from '../city/street.js';
 import { D } from '../station/dims.js';
 import { VIEWS, flyTo } from '../ui/viewButtons.js';
 import { toast } from '../ui/toast.js';
+import { icon } from '../ui/icons.js';
 
 const R = 0.28;                       // bán kính thân
 const SPEED = { walk: 1.7, run: 4.4 };
@@ -89,7 +90,8 @@ export function setupPlayer(ctx) {
 
   const slot0 = st.slots[st.active];
   const P = { x: slot0.x + 0.4, z: 2.2, y: 0, yaw: Math.PI, speed: 0, phase: 0 };
-  let mode = 'free';
+  let mode = '';
+  const touch = window.matchMedia('(pointer: coarse)').matches;      // điện thoại không có phím WASD: mở ở chế độ xem tự do
   let transition = 0;
   const keys = new Set();
 
@@ -97,8 +99,8 @@ export function setupPlayer(ctx) {
   const bar = document.createElement('nav');
   bar.className = 'modes';
   bar.setAttribute('aria-label', 'Góc nhìn nhân vật');
-  bar.innerHTML = `<button type="button" data-m="follow">🚶 Sau lưng</button><button type="button" data-m="high">🛰️ Trên cao</button>
-    <button type="button" data-m="free">🎥 Xem tự do</button><span class="keys">WASD đi · Shift chạy · E tương tác · V đổi góc · F tự do · Esc thoát</span>`;
+  bar.innerHTML = `<button type="button" data-m="follow">${icon('walk')}Sau lưng</button><button type="button" data-m="high">${icon('above')}Trên cao</button>
+    <button type="button" data-m="free">${icon('orbit')}Xem tự do</button><span class="keys">WASD: đi, Shift: chạy, E: dùng, V: đổi góc, F: xem tự do</span>`;
   document.body.appendChild(bar);
   const prompt = document.createElement('div');
   prompt.className = 'prompt hidden';
@@ -106,7 +108,6 @@ export function setupPlayer(ctx) {
   document.body.appendChild(prompt);
   const views = document.getElementById('views');
   bar.addEventListener('click', (e) => { const b = e.target.closest('[data-m]'); if (b) setMode(b.dataset.m); });
-  const hint = document.querySelector('.topbar .hint');
 
   // ---------------------------------------------------------------- tọa độ
   const toWorld = (x) => st.toWorld(x);
@@ -131,8 +132,6 @@ export function setupPlayer(ctx) {
     views.classList.toggle('hidden-by-player', walking || m === 'shop');
     document.body.classList.toggle('walking', walking);
     body.traverse((o) => o.layers.set(m === 'use' ? 2 : 0));   // đứng dùng trạm: camera gần thì ẩn (không che khay)
-    hint.textContent = walking ? 'WASD đi · Shift chạy · Kéo chuột xoay · Cuộn để xa / gần · E tương tác'
-      : 'Kéo chuột để xoay · Cuộn để zoom · Chuột phải để dịch · F hoặc Esc: về nhân vật';
     if (walking) {
       if (prev === 'use') ctx.cutaway?.set(false);
       const lim = m === 'high' ? HIGH : FOLLOW;
@@ -146,13 +145,13 @@ export function setupPlayer(ctx) {
       const pos = new THREE.Vector3().setFromSpherical(sph).add(head);
       applyLimits(FREE, false);
       transition = performance.now() + 900;
-      flyTo(camera, controls, { pos: pos.toArray(), target: head.toArray() }, 0.85);
+      flyTo(camera, controls, { pos: pos.toArray(), target: head.toArray(), exact: true }, 0.85);
       setTimeout(() => { if (mode === m) applyLimits(lim, true); }, 880);
     } else {
       applyLimits(FREE, false);
       transition = 0;
     }
-    if (!quiet && m === 'free' && prev !== 'free') toast('Xem tự do: dùng các nút góc nhìn bên dưới. Bấm F để về nhân vật', 'info');
+    if (!quiet && m === 'free' && prev !== 'free') toast(touch ? 'Xem tự do: kéo để xoay, chụm 2 ngón để phóng to' : 'Xem tự do: kéo chuột để xoay, cuộn để phóng to. Bấm F để về nhân vật', 'info');
   }
 
   // ---------------------------------------------------------------- tương tác (E)
@@ -183,7 +182,7 @@ export function setupPlayer(ctx) {
     P.x = s.x - 0.42; P.z = D.FRONT + 0.62; P.yaw = Math.PI - 0.5;     // đứng trước lỗ từ thiện, mặt hướng màn hình
     setMode('use');
     flyTo(camera, controls, 'panel', 0.9);
-    toast('Đang dùng trạm – bấm màn hình, cửa, khay như bình thường. Esc hoặc WASD để đi tiếp', 'info');
+    toast('Đang dùng trạm: bấm vào màn hình, cửa, khay. Bấm Esc hoặc WASD để đi tiếp', 'info');
   }
   /** Đứng trước trạm đang dùng (panel Dev giả lập phá phách) */
   function standAtStation() {
@@ -292,7 +291,7 @@ export function setupPlayer(ctx) {
   });
 
   ctx.player = {
-    body, P,
+    body, P, touch,
     get mode() { return mode; },
     get walking() { return mode === 'follow' || mode === 'high'; },
     get atStation() { return mode === 'use' || mode === 'free'; },
@@ -306,6 +305,7 @@ export function setupPlayer(ctx) {
     },
   };
   // vào trang: điều khiển nhân vật, đứng trên vỉa hè trước trạm
-  setMode('follow', { quiet: true });
+  setMode(touch ? 'free' : 'follow', { quiet: true });
+  if (touch) flyTo(camera, controls, 'overview', 0.1);
   return ctx.player;
 }

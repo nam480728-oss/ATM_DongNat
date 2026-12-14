@@ -30,6 +30,25 @@ function toTexture(c, { repeat } = {}) {
   return t;
 }
 
+/** Texture có chữ: đổi ngôn ngữ thì vẽ lại vào đúng canvas cũ (vật liệu và bản sao đang dùng texture không phải đổi gì) */
+const LIVE = new Set();
+export const live = (make) => (...args) => {
+  const t = make(...args);
+  LIVE.add({ ref: new WeakRef(t), again: () => make(...args) });
+  return t;
+};
+window.addEventListener('peace:lang', () => {
+  for (const e of LIVE) {
+    const t = e.ref.deref();
+    if (!t) { LIVE.delete(e); continue; }
+    const n = e.again(), g = t.image.getContext('2d');
+    g.clearRect(0, 0, t.image.width, t.image.height);
+    g.drawImage(n.image, 0, 0);
+    t.needsUpdate = true;
+    n.dispose();
+  }
+});
+
 function roundRect(g, x, y, w, h, r) {
   g.beginPath();
   g.moveTo(x + r, y);
@@ -100,7 +119,7 @@ export function signTexture() {
   return toTexture(c);
 }
 
-export function infoTexture(prices = { bottle: 200, can: 300 }) {
+export const infoTexture = live((prices = { bottle: 200, can: 300 }) => {
   // tỉ lệ = tấm hướng dẫn 34 × 26 cm
   const [c, g] = canvas(1024, 784);
   g.fillStyle = '#ffffff'; g.fillRect(0, 0, 1024, 784);
@@ -120,30 +139,30 @@ export function infoTexture(prices = { bottle: 200, can: 300 }) {
   g.strokeStyle = '#e2e8f0'; g.lineWidth = 4;
   g.beginPath(); g.moveTo(60, 562); g.lineTo(964, 562); g.stroke();
   g.fillStyle = '#b91c1c'; g.font = `700 40px ${FONT}`;
-  g.fillText('✕ KHÔNG NHẬN', 512, 610);
+  g.fillText('KHÔNG NHẬN', 512, 610);
   g.fillStyle = '#334155'; g.font = `500 32px ${FONT}`;
   g.fillText('Hộp giấy, túi nilon, thủy tinh, hộp xốp…', 512, 662);
   g.fillStyle = '#64748b'; g.font = `400 28px ${FONT}`;
-  g.fillText('Rác khác → bỏ vào thùng rác 2 bên trạm', 512, 718);
+  g.fillText('Rác khác bỏ vào thùng hai bên trạm', 512, 718);
   return toTexture(c);
-}
+});
 
 /** Nhãn cạnh lỗ từ thiện */
-export function slotLabelTexture() {
+export const slotLabelTexture = live(() => {
   const [c, g] = canvas(640, 320);
   g.fillStyle = '#ffffff'; g.fillRect(0, 0, 640, 320);
-  g.fillStyle = '#db2777'; roundRect(g, 0, 0, 640, 320, 36); g.fill();
+  g.fillStyle = '#15803d'; roundRect(g, 0, 0, 640, 320, 36); g.fill();
   g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.font = `800 70px ${FONT}`; g.fillText('♥ TỪ THIỆN', 320, 82);
+  g.font = `800 70px ${FONT}`; g.fillText('TỪ THIỆN', 320, 82);
   g.font = `600 44px ${FONT}`; g.fillText('Bỏ chai / lon', 320, 168);
-  g.font = `500 36px ${FONT}`; g.fillStyle = '#fce7f3';
+  g.font = `500 36px ${FONT}`; g.fillStyle = '#dcf3e3';
   g.fillText('không cần đăng nhập', 320, 232);
-  g.fillText('không tính tiền', 320, 278);
+  g.fillText('lấy voucher hoặc góp quỹ', 320, 278);
   return toTexture(c);
-}
+});
 
 /** Nhãn thùng rác công cộng 2 bên trạm */
-export function publicBinTexture() {
+export const publicBinTexture = live(() => {
   const [c, g] = canvas(512, 640);
   g.fillStyle = '#334155'; g.fillRect(0, 0, 512, 640);
   g.fillStyle = '#f8fafc'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -153,12 +172,12 @@ export function publicBinTexture() {
   g.fillText('túi nilon, hộp xốp,', 256, 360);
   g.fillText('giấy, thức ăn thừa…', 256, 406);
   g.fillStyle = '#facc15'; g.font = `600 32px ${FONT}`;
-  g.fillText('Chai / lon → bỏ vào trạm', 256, 520);
+  g.fillText('Chai, lon bỏ vào trạm', 256, 520);
   return toTexture(c);
-}
+});
 
 /** Nhãn cửa sau */
-export function rearLabelTexture() {
+export const rearLabelTexture = live(() => {
   const [c, g] = canvas(1024, 256);
   g.fillStyle = '#ffffff'; g.fillRect(0, 0, 1024, 256);
   g.fillStyle = '#16a34a'; g.fillRect(0, 0, 1024, 18); g.fillRect(0, 238, 1024, 18);
@@ -168,18 +187,18 @@ export function rearLabelTexture() {
   g.font = `500 40px ${FONT}`; g.fillStyle = '#b45309';
   g.fillText('Chỉ dành cho nhân viên', 230, 168);
   return toTexture(c);
-}
+});
 
-export function labelTexture(text, { bg = '#1f2933', fg = '#ffffff', w = 1024, h = 160, size = 84, weight = 700 } = {}) {
+export const labelTexture = live((text, { bg = '#1f2933', fg = '#ffffff', w = 1024, h = 160, size = 84, weight = 700 } = {}) => {
   const [c, g] = canvas(w, h);
   g.fillStyle = bg; g.fillRect(0, 0, w, h);
   g.fillStyle = fg; g.font = `${weight} ${size}px ${FONT}`;
   g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(text, w / 2, h / 2 + 4);
   return toTexture(c);
-}
+});
 
-export function sideDecalTexture() {
+export const sideDecalTexture = live(() => {
   const [c, g] = canvas(1024, 1024);
   g.clearRect(0, 0, 1024, 1024);
   drawRecycle(g, 512, 430, 620, '#16a34a');
@@ -188,7 +207,7 @@ export function sideDecalTexture() {
   g.font = `500 52px ${FONT}`; g.fillStyle = '#15803d';
   g.fillText('vì môi trường xanh', 512, 940);
   return toTexture(c);
-}
+});
 
 // Gạch lát vỉa hè (lục giác/chữ nhật lệch hàng)
 export function pavingTexture() {
@@ -223,17 +242,6 @@ export function asphaltTexture() {
   return toTexture(c, { repeat: [20, 3] });
 }
 
-export function wallTexture() {
-  const [c, g] = canvas(1024, 512);
-  g.fillStyle = '#e9e2d4'; g.fillRect(0, 0, 1024, 512);
-  for (let i = 0; i < 3000; i++) {
-    g.fillStyle = `rgba(120,100,70,${Math.random() * 0.05})`;
-    g.fillRect(Math.random() * 1024, Math.random() * 512, 4, 4);
-  }
-  g.fillStyle = '#cfc6b4'; g.fillRect(0, 470, 1024, 42); // chân tường
-  return toTexture(c, { repeat: [3, 1] });
-}
-
 export function skyTexture() {
   const [c, g] = canvas(16, 512);
   const grad = g.createLinearGradient(0, 0, 0, 512);
@@ -244,15 +252,13 @@ export function skyTexture() {
   return t;
 }
 
-export function screenPlaceholderTexture() {
+export const screenPlaceholderTexture = live(() => {
   const [c, g] = canvas(1024, 640);
-  const grad = g.createLinearGradient(0, 0, 1024, 640);
-  grad.addColorStop(0, '#052e16'); grad.addColorStop(1, '#14532d');
-  g.fillStyle = grad; g.fillRect(0, 0, 1024, 640);
-  drawRecycle(g, 512, 250, 260, '#4ade80');
-  g.fillStyle = '#fff'; g.font = `700 64px ${FONT}`; g.textAlign = 'center';
-  g.fillText('ATM Đồng Nát', 512, 470);
-  g.font = `400 34px ${FONT}`; g.fillStyle = '#bbf7d0';
+  g.fillStyle = '#fff'; g.fillRect(0, 0, 1024, 640);
+  drawRecycle(g, 512, 250, 260, '#15803d');
+  g.fillStyle = '#14532d'; g.font = `700 64px ${FONT}`; g.textAlign = 'center';
+  g.fillText('PEACE', 512, 470);
+  g.font = `400 34px ${FONT}`; g.fillStyle = '#4c5f54';
   g.fillText('Chạm để bắt đầu', 512, 540);
   return toTexture(c);
-}
+});

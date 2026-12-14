@@ -3,8 +3,6 @@ import re
 import unicodedata
 from datetime import datetime
 
-from sqlalchemy import or_
-
 from app.models import User, db
 
 PHONE_RE = re.compile(r"^0[35789]\d{8}$")
@@ -67,7 +65,7 @@ def create_user(phone: str, name: str, station_id: int | None = None) -> User:
     return user
 
 
-def update_user(user: User, phone: str | None = None, name: str | None = None, is_active: bool | None = None) -> User:
+def update_user(user: User, phone: str | None = None, name: str | None = None) -> User:
     if phone is not None:
         phone = normalize_phone(phone)
         if not valid_phone(phone):
@@ -81,23 +79,18 @@ def update_user(user: User, phone: str | None = None, name: str | None = None, i
         if not name or len(name) > 100:
             raise UserError("Họ tên không hợp lệ")
         user.name = name
-    if is_active is not None:
-        user.is_active = bool(is_active)
     db.session.commit()
     return user
 
 
-def user_to_dict(u: User) -> dict:
-    """Thông tin hiển thị trên MÀN HÌNH TRẠM (công khai): tên + SĐT đã che bớt."""
+def user_to_dict(u: User, balance: bool = False) -> dict:
+    """Thông tin hiển thị trên MÀN HÌNH TRẠM (công khai): tên + SĐT đã che bớt, số dư chỉ khi đã nhập đúng OTP."""
     return {
         "id": u.id,
         "display_name": mask_name(u.name),
         "initial": (u.name or "?")[0],
         "phone": mask_phone(u.phone),
-        "balance": int(u.balance or 0),
-        "total_received": int(u.total_received or 0),
-        "total_donated": int(u.total_donated or 0),
-        "total_voucher": int(u.total_voucher or 0),
+        "balance": int(u.balance or 0) if balance else None,
     }
 
 
@@ -106,20 +99,9 @@ def admin_user_dict(u: User) -> dict:
     iso = lambda d: d.isoformat(" ", "minutes") if d else None   # noqa: E731
     return {
         "id": u.id, "phone": u.phone, "name": u.name, "is_active": bool(u.is_active),
-        "balance": int(u.balance or 0), "total_received": int(u.total_received or 0),
+        "suspend_reason": u.suspend_reason, "has_password": bool(u.password_hash),
+        "balance": int(u.balance or 0), "card_balance": int(u.card_balance or 0), "total_received": int(u.total_received or 0),
         "total_donated": int(u.total_donated or 0), "total_voucher": int(u.total_voucher or 0),
         "created_station_id": u.created_station_id, "last_station_id": u.last_station_id,
         "created_at": iso(u.created_at), "last_used_at": iso(u.last_used_at),
     }
-
-
-def search_users(q: str | None = None, limit: int = 200) -> list[User]:
-    query = User.query
-    if q:
-        q = q.strip()
-        digits = re.sub(r"\D", "", q)
-        conds = [User.name.ilike(f"%{q}%")]
-        if digits:
-            conds.append(User.phone.like(f"%{normalize_phone(digits) if len(digits) >= 10 else digits}%"))
-        query = query.filter(or_(*conds))
-    return query.order_by(User.last_used_at.desc(), User.id.desc()).limit(limit).all()

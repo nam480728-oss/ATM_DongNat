@@ -33,11 +33,14 @@ CREATE TABLE IF NOT EXISTS users (
   id                  INT UNSIGNED     NOT NULL AUTO_INCREMENT,
   phone               VARCHAR(15)      NOT NULL,
   name                VARCHAR(100)     NOT NULL,
-  balance             BIGINT UNSIGNED  NOT NULL DEFAULT 0,  -- tiền chờ chọn (hết giờ không bấm nút nào)
+  password_hash       VARCHAR(255)     NULL,                -- NULL = đăng ký ở trạm, chưa đặt mật khẩu web
+  balance             BIGINT UNSIGNED  NOT NULL DEFAULT 0,  -- số dư tài khoản
+  card_balance        BIGINT UNSIGNED  NOT NULL DEFAULT 0,  -- thẻ voucher cộng dồn (chỉ để mua hàng)
   total_received      BIGINT UNSIGNED  NOT NULL DEFAULT 0,  -- tổng đã chuyển khoản (VNĐ)
   total_donated       BIGINT UNSIGNED  NOT NULL DEFAULT 0,  -- tổng đã góp từ thiện
   total_voucher       BIGINT UNSIGNED  NOT NULL DEFAULT 0,  -- tổng đã đổi voucher
-  is_active           TINYINT(1)       NOT NULL DEFAULT 1,  -- 0 = bị khóa
+  is_active           TINYINT(1)       NOT NULL DEFAULT 1,  -- 0 = tạm ngưng
+  suspend_reason      VARCHAR(255)     NULL,
   created_station_id  TINYINT UNSIGNED NULL,
   last_station_id     TINYINT UNSIGNED NULL,
   created_at          DATETIME         NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -68,6 +71,7 @@ CREATE TABLE IF NOT EXISTS vouchers (
   code         VARCHAR(16)      NOT NULL,
   user_id      INT UNSIGNED     NULL,
   station_id   TINYINT UNSIGNED NOT NULL,
+  guest_phone  VARCHAR(15)      NULL,                       -- khách vãng lai
   amount       INT UNSIGNED     NOT NULL,
   status       ENUM('active','used','void') NOT NULL DEFAULT 'active',
   created_at   DATETIME         NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -86,14 +90,21 @@ CREATE TABLE IF NOT EXISTS vouchers (
 CREATE TABLE IF NOT EXISTS payouts (
   id             BIGINT UNSIGNED  NOT NULL AUTO_INCREMENT,
   user_id        INT UNSIGNED     NULL,
-  station_id     TINYINT UNSIGNED NOT NULL,
-  method         ENUM('transfer','charity','voucher') NOT NULL,
+  station_id     TINYINT UNSIGNED NULL,                     -- NULL = làm trên web
+  method         ENUM('transfer','charity','voucher','card') NOT NULL,   -- card = nạp thẻ voucher
+  source         ENUM('tray','slot','web') NOT NULL DEFAULT 'tray',
+  is_guest       TINYINT(1)       NOT NULL DEFAULT 0,
+  guest_phone    VARCHAR(15)      NULL,
+  phone_verified TINYINT(1)       NOT NULL DEFAULT 0,
+  is_auto        TINYINT(1)       NOT NULL DEFAULT 0,       -- máy tự góp từ thiện khi hết giờ
+  ref            VARCHAR(40)      NULL,                     -- mã lần bấm trên web (chống gửi trùng)
   amount         INT UNSIGNED     NOT NULL,
   bank           VARCHAR(50)      NULL,
   account_last4  VARCHAR(4)       NULL,
   voucher_id     BIGINT UNSIGNED  NULL,
   created_at     DATETIME         NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
+  UNIQUE KEY uq_payouts_ref (ref),
   KEY idx_po_user (user_id),
   KEY idx_po_station_created (station_id, created_at),
   CONSTRAINT fk_po_user FOREIGN KEY (user_id) REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL,
@@ -104,14 +115,17 @@ CREATE TABLE IF NOT EXISTS payouts (
 CREATE TABLE IF NOT EXISTS transactions (
   id             BIGINT UNSIGNED  NOT NULL AUTO_INCREMENT,
   station_id     TINYINT UNSIGNED NOT NULL DEFAULT 1,
-  user_id        INT UNSIGNED     NULL,                     -- NULL = khách (lỗ từ thiện) / người dùng đã xóa
-  source         ENUM('tray','slot') NOT NULL DEFAULT 'tray',
+  user_id        INT UNSIGNED     NULL,                     -- NULL = khách vãng lai / người dùng đã xóa
+  is_guest       TINYINT(1)       NOT NULL DEFAULT 0,       -- khách vãng lai
+  guest_phone    VARCHAR(15)      NULL,
+  phone_verified TINYINT(1)       NOT NULL DEFAULT 0,       -- SĐT vãng lai đã qua OTP
+  source         ENUM('tray','slot','camera') NOT NULL DEFAULT 'tray',
   bottles        SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   cans           SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   price_bottle   INT UNSIGNED     NOT NULL,
   price_can      INT UNSIGNED     NOT NULL,
   amount         INT UNSIGNED     NOT NULL DEFAULT 0,
-  payout         ENUM('transfer','charity','voucher','held') NULL,   -- held = giữ vào số dư
+  payout         ENUM('transfer','charity','voucher','held') NULL,   -- held = đã cộng vào số dư
   payout_id      BIGINT UNSIGNED  NULL,
   paid_at        DATETIME         NULL,
   status         ENUM('accepted','rejected','empty','scan_failed') NOT NULL,
@@ -164,10 +178,15 @@ CREATE TABLE IF NOT EXISTS orders (
   total           INT UNSIGNED    NOT NULL,
   voucher_amount  INT UNSIGNED    NOT NULL DEFAULT 0,
   voucher_lost    INT UNSIGNED    NOT NULL DEFAULT 0,
+  card_user_id    INT UNSIGNED    NULL,                     -- trả bằng thẻ voucher của người dùng
+  card_amount     INT UNSIGNED    NOT NULL DEFAULT 0,
   cash_amount     INT UNSIGNED    NOT NULL DEFAULT 0,
+  ref             VARCHAR(40)     NULL,                     -- mỗi lần quét thẻ chỉ trừ 1 lần
   created_at      DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
+  UNIQUE KEY uq_orders_ref (ref),
   KEY idx_orders_merchant_created (merchant_id, created_at),
+  CONSTRAINT fk_or_card_user FOREIGN KEY (card_user_id) REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL,
   CONSTRAINT fk_or_merchant FOREIGN KEY (merchant_id) REFERENCES merchants(id) ON UPDATE CASCADE ON DELETE CASCADE,
   CONSTRAINT fk_or_voucher FOREIGN KEY (voucher_id) REFERENCES vouchers(id) ON UPDATE CASCADE ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -204,6 +223,80 @@ CREATE TABLE IF NOT EXISTS security_events (
   CONSTRAINT fk_se_user FOREIGN KEY (user_id) REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 8b. Sao kê: mỗi lần số dư / thẻ voucher tăng giảm = 1 dòng
+CREATE TABLE IF NOT EXISTS balance_log (
+  id             BIGINT UNSIGNED  NOT NULL AUTO_INCREMENT,
+  user_id        INT UNSIGNED     NULL,
+  wallet         ENUM('balance','card') NOT NULL DEFAULT 'balance',
+  kind           VARCHAR(20)      NOT NULL,
+  amount         BIGINT           NOT NULL,                 -- dương = cộng, âm = trừ
+  balance_after  BIGINT           NOT NULL,
+  note           VARCHAR(255)     NULL,
+  payout_id      BIGINT UNSIGNED  NULL,
+  created_at     DATETIME         NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_bl_user_created (user_id, created_at),
+  CONSTRAINT fk_bl_user FOREIGN KEY (user_id) REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL,
+  CONSTRAINT fk_bl_payout FOREIGN KEY (payout_id) REFERENCES payouts(id) ON UPDATE CASCADE ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 8c. Mã OTP (chỉ lưu dạng băm)
+CREATE TABLE IF NOT EXISTS otp_codes (
+  id            BIGINT UNSIGNED  NOT NULL AUTO_INCREMENT,
+  phone         VARCHAR(15)      NOT NULL,
+  purpose       VARCHAR(20)      NOT NULL,
+  code_hash     CHAR(64)         NOT NULL,
+  attempts      SMALLINT         NOT NULL DEFAULT 0,
+  created_at    DATETIME         NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  expires_at    DATETIME         NOT NULL,
+  used_at       DATETIME         NULL,
+  locked_until  DATETIME         NULL,
+  PRIMARY KEY (id),
+  KEY idx_otp_phone (phone)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 8d. Mã QR thẻ voucher (đổi mỗi 60 giây)
+CREATE TABLE IF NOT EXISTS card_codes (
+  code        VARCHAR(16)   NOT NULL,
+  user_id     INT UNSIGNED  NOT NULL,
+  created_at  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  used_at     DATETIME      NULL,
+  PRIMARY KEY (code),
+  KEY idx_cc_user (user_id),
+  CONSTRAINT fk_cc_user FOREIGN KEY (user_id) REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 8e. Nhật ký mọi thao tác (không ghi mật khẩu, OTP, số tài khoản đầy đủ)
+CREATE TABLE IF NOT EXISTS activity_logs (
+  id              BIGINT UNSIGNED  NOT NULL AUTO_INCREMENT,
+  created_at      DATETIME         NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  actor           ENUM('user','guest','merchant','admin','system') NOT NULL,
+  user_id         INT UNSIGNED     NULL,
+  merchant_id     INT UNSIGNED     NULL,
+  name            VARCHAR(100)     NULL,
+  phone           VARCHAR(15)      NULL,
+  phone_verified  TINYINT(1)       NULL,
+  place           VARCHAR(10)      NOT NULL,                -- atm | web | camera | shop | admin
+  station_id      TINYINT UNSIGNED NULL,
+  ip              VARCHAR(45)      NULL,
+  device          VARCHAR(120)     NULL,
+  action          VARCHAR(40)      NOT NULL,
+  detail          VARCHAR(500)     NULL,
+  amount          BIGINT           NULL,
+  result          ENUM('ok','fail','auto') NOT NULL DEFAULT 'ok',
+  session_key     VARCHAR(20)      NULL,
+  transaction_id  BIGINT UNSIGNED  NULL,
+  PRIMARY KEY (id),
+  KEY idx_al_created (created_at),
+  KEY idx_al_user (user_id),
+  KEY idx_al_phone (phone),
+  KEY idx_al_action (action),
+  KEY idx_al_session (session_key),
+  CONSTRAINT fk_al_user FOREIGN KEY (user_id) REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL,
+  CONSTRAINT fk_al_merchant FOREIGN KEY (merchant_id) REFERENCES merchants(id) ON UPDATE CASCADE ON DELETE SET NULL,
+  CONSTRAINT fk_al_tx FOREIGN KEY (transaction_id) REFERENCES transactions(id) ON UPDATE CASCADE ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- 9. Cấu hình chung (giá, timeout...) – admin sửa được
 CREATE TABLE IF NOT EXISTS settings (
   `key`       VARCHAR(50)   NOT NULL,
@@ -224,7 +317,8 @@ INSERT IGNORE INTO settings (`key`, `value`, description) VALUES
   ('price_can',           '300', 'Giá 1 lon nhôm (VNĐ)'),
   ('idle_timeout_sec',    '120', 'Tự đăng xuất khi không thao tác (giây)'),
   ('max_vibrate_retries', '2',   'Số lần rung lại tối đa khi vật đè nhau'),
-  ('payout_timeout_sec',  '60',  'Hết giờ không chọn thì giữ tiền vào số dư (giây)'),
+  ('payout_timeout_sec',  '30',  'Không thao tác: vãng lai tự góp từ thiện, có tài khoản tự cộng số dư (giây)'),
+  ('otp_timeout_sec',     '60',  'Thời gian chờ ở màn hình nhập OTP của trạm (giây)'),
   ('voucher_days',        '30',  'Hạn dùng voucher (ngày)'),
   ('public_capacity',     '30',  'Sức chứa mỗi thùng rác mini (vật)'),
   ('security_reject_session', '3', 'An ninh: số lần bỏ rác lạ trong 1 phiên thì báo admin'),

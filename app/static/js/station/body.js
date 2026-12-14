@@ -134,11 +134,11 @@ export function buildStation({ prices } = {}) {
   const decal = sideDecalTexture();
   for (const sx of [-1, 1]) {
     const d = plane(0.62, 0.62, new THREE.MeshStandardMaterial({ map: decal, transparent: true, roughness: 0.5 }),
-      { x: sx * (D.W / 2 + 0.003), y: 1.62, z: -0.15 });
+      { x: sx * (D.W / 2 + 0.003), y: 1.72, z: -0.15 });
     d.rotation.y = sx * Math.PI / 2;
     shell.add(d);
     for (let i = 0; i < 8; i++) {
-      shell.add(box(0.004, 0.01, 0.34, M.trim, { x: sx * (D.W / 2 + 0.001), y: 2.05 + i * 0.026, z: -0.25 }));
+      shell.add(box(0.004, 0.01, 0.34, M.trim, { x: sx * (D.W / 2 + 0.001), y: 2.32 + i * 0.026, z: -0.25 }));
     }
   }
   // Mặt trước phần dưới: bảng giá nhỏ + logo

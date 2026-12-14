@@ -2,20 +2,21 @@
 
 Front-end (scene 3D / màn hình cảm ứng) chỉ gửi sự kiện và hiển thị trạng thái server phát ra.
 
-0. Người dùng nhập SỐ ĐIỆN THOẠI (dùng chung mọi trạm của hệ sinh thái) – số mới thì đăng ký nhanh (họ tên).
+0. Người dùng nhập SỐ ĐIỆN THOẠI (dùng chung mọi trạm của hệ sinh thái) – số mới thì tạo tài khoản hoặc dùng vãng lai.
+   Phiên, OTP và mọi cách nhận tiền nằm ở cashier.py.
 1. Khay ngăn kéo:
    mở cửa, rút khay, bỏ rác, đẩy khay, ĐÓNG CỬA -> khóa -> camera trên khay quét
    (nhiều vật / chồng nhau -> rung khay cho tản ra rồi quét lại)
      * có vật không phải chai/lon (hoặc vật lạ model không nhận ra) -> loa + đèn đỏ, bung hé cửa (ALARM),
        người dùng lấy vật lạ ra rồi đóng cửa -> quét lại;
-     * toàn chai/lon -> TÍNH TIỀN NGAY, 3 nút: Từ thiện | Chuyển vào STK (nhập ngân hàng + STK, không lưu) |
-       Lấy voucher QR | Lưu vào tài khoản (tích lũy theo SĐT, rút lần sau ở trạm nào cũng được).
-       Hết giờ không chọn -> cũng giữ vào số dư.
+     * toàn chai/lon -> TÍNH TIỀN NGAY, chọn: Cộng vào tài khoản | In voucher | Chuyển vào STK (vãng lai) | Từ thiện.
+       Không chọn: có tài khoản -> tự cộng số dư, vãng lai -> tự góp từ thiện.
 2. Phân loại ngay trên khay (luồng nền, cửa khóa tới khi khay trống):
    dùng luôn khung (bbox) của lần quét tính tiền -> tay gắp lùa từng vật vào phễu nón
    (giữa trước, rồi gần phễu nhất) -> băng chuyền -> camera băng chuyền xác định chai/lon -> hẹn giờ thanh gạt
    (chai trước, lon sau) -> thùng đúng loại. Hết vòng thì camera khay quét lại tìm vật còn sót.
-3. Lỗ từ thiện (không cần chọn tên, không tính tiền): vật rơi thẳng xuống băng chuyền -> camera 3 -> thùng.
+3. Lỗ từ thiện (không cần nhập SĐT): vật rơi thẳng xuống băng chuyền -> camera 3 -> thùng, tính tiền như khay,
+   màn hình hỏi Lấy voucher hay Từ thiện. Đang có người dùng khay thì tiền ở lỗ góp thẳng vào từ thiện.
 4. Hai thùng rác công cộng hai bên trạm: chỉ đếm mức đầy.
 5. Camera giám sát (trên màn hình, nhìn thẳng vào người dùng): bỏ rác lạ nhiều lần, va đập mạnh, cố cạy khay / cửa,
    che camera -> chụp ảnh, lưu sự cố (bảng security_events), cảnh báo trên màn hình + báo admin ngay.
@@ -32,27 +33,17 @@ from pathlib import Path
 from app.detection import Detector, Frame
 from app.detection.background import BackgroundCheck
 from app.detection.cropper import save_crop
-from app.models import PAYOUTS, Payout, RejectedItem, SecurityEvent, Transaction, User, db
+from app.models import RejectedItem, SecurityEvent, Transaction, db
 from app.services import settings_service as settings
-from app.services import station_service, user_service, voucher_service
+from app.services import station_service
 from app.services.pricing import calc_amount, format_vnd
-from app.services.user_service import user_to_dict
 
+from .cashier import CashierMixin
 from .hal import HardwareError, HardwareInterface
 from .sorting import belt_delay, pick_order
+from .states import ALARM, IDLE, PROCESSING_STATES, READY, RESULT, SCAN, SESSION_STATES, SETTLE, SLOT, count_text
 
 log = logging.getLogger(__name__)
-
-# ---- Trạng thái (phía người dùng) ----
-IDLE = "IDLE"
-READY = "READY"                 # có người dùng, cửa mở khóa
-SETTLE = "PROCESSING_SETTLE"    # rung khay cho rác tản ra
-SCAN = "PROCESSING_SCAN"        # camera khay quét
-ALARM = "ALARM"                 # có rác lạ: cửa bung hé, chờ người dùng lấy ra rồi đóng cửa
-RESULT = "RESULT"               # vừa nhận mẻ hợp lệ: chọn từ thiện / chuyển vào STK / voucher
-
-PROCESSING_STATES = {SETTLE, SCAN}
-SESSION_STATES = {READY, RESULT, ALARM}   # có người dùng, khay rảnh
 
 SENSOR_NAMES = {"door_closed", "rear_door_closed", "storage_bin_in"}
 SECURITY_SENSORS = {"impact", "tamper", "camera_blocked"}
@@ -71,11 +62,12 @@ PUBLIC_SIDES = ("left", "right")
 DETECT_LOCK = threading.Lock()
 
 
-class StationController:
+class StationController(CashierMixin):
     def __init__(self, app, hal: HardwareInterface, detector: Detector | None, emit, spawn=None,
-                 detector_error: str | None = None, station_id: int | None = None):
+                 detector_error: str | None = None, station_id: int | None = None, key: str | None = None):
         self.app = app
         self.station_id = int(station_id or app.config["STATION_ID"])
+        self.key = key or str(self.station_id)     # tên room socket: id trạm, hoặc mã lượt Xem tự động
         self.hal = hal
         self.detector = detector
         self.detector_error = detector_error
@@ -84,21 +76,13 @@ class StationController:
         self._lock = threading.RLock()
 
         self.state = IDLE
-        self.user_id: int | None = None
+        self._clear_session()          # người đang dùng, tiền chờ chọn, OTP (cashier.py)
         self.last_activity = time.monotonic()
         self.idle_timeout = 120
-        self.countdown: int | None = None
         self.door_locked = True
-        self.last_result: dict | None = None
-        # Tiền chờ người dùng chọn chuyển khoản / từ thiện (id giao dịch accepted, chưa payout)
-        self.pending_ids: list[int] = []
-        self.payout_deadline: float | None = None
-        self.last_payout: dict | None = None
-        # Khoang nạp
-        self._door_opened = False      # cửa đã mở kể từ lần quét trước -> đóng cửa = quét
+        # Khoang nạp (_door_opened: cửa đã mở kể từ lần quét trước -> đóng cửa = quét)
         self._resume_state = READY
         self.alarm = False
-        self.last_scan: dict | None = None
         # Khu phân loại + băng chuyền
         self._sort_job: tuple | None = None   # (ảnh, khung) của mẻ vừa tính tiền, chờ phân loại
         self._sorter_running = False
@@ -114,60 +98,20 @@ class StationController:
         # Thùng chứa đã được rút ra (để biết khi đẩy vào là đã đổ rác)
         self._bin_removed = False
         # Camera giám sát
-        self._session_rejects = 0              # số lần bỏ rác lạ trong phiên hiện tại
         self._tamper: deque[float] = deque()   # thời điểm các lần cạy khay / cửa gần đây
         self._sec_last: dict[str, float] = {}  # loại sự cố -> lần báo gần nhất (chống báo dồn dập)
         self.camera_blocked = False
         # So nền khay: chỉ chạy khi detector nhìn ảnh thật (model YOLO)
         self.bg = BackgroundCheck() if app.config.get("BG_CHECK") else None
-        # Bộ nhận diện đã nạp (panel Dev đổi qua lại: 'yolo' model thật | 'mock' giả lập theo đáp án 3D)
-        # bộ nhận diện đã nạp dùng chung mọi trạm trên server (đổi ở panel Dev áp dụng cho tất cả)
-        self._detectors: dict[str, Detector] = app.extensions.setdefault("detectors", {})
-        if detector is not None:
-            self._detectors.setdefault(self._kind(detector), detector)
 
     def _detect(self, frame: Frame) -> list:
         with DETECT_LOCK:
             return self.detector.detect(frame)
 
-    # ------------------------------------------------------------------ đổi bộ nhận diện (panel Dev)
-    @staticmethod
-    def _kind(detector) -> str | None:
-        if detector is None:
-            return None
-        return "yolo" if getattr(detector, "uses_image", False) else "mock"
-
-    @property
-    def detector_kind(self) -> str | None:
-        return self._kind(self.detector)
-
     @property
     def busy(self) -> bool:
-        """Có cơ cấu nào đang chạy (không cho đổi bộ nhận diện / mở cửa sau)."""
+        """Có cơ cấu nào đang chạy (không cho mở cửa sau / thu gom)."""
         return self.state in PROCESSING_STATES or self._sorter_running or self._belt_busy
-
-    def set_detector(self, kind: str) -> tuple[bool, str | None]:
-        """Chuyển giữa model thật (yolo) và giả lập theo đáp án 3D (mock). Chỉ khi máy đang rảnh."""
-        if kind not in ("yolo", "mock"):
-            return False, f"Bộ nhận diện không hợp lệ: {kind!r}"
-        with self._lock:
-            if self.busy:
-                return False, "Máy đang xử lý, đổi sau khi xong"
-        det = self._detectors.get(kind)
-        if det is None:
-            from app.detection import DetectorUnavailable, build_detector
-            try:
-                det = build_detector({**self.app.config, "DETECTOR": kind})   # nạp model mất vài giây
-            except DetectorUnavailable as e:
-                return False, str(e)
-            self._detectors[kind] = det
-        with self._lock:
-            if self.busy:
-                return False, "Máy đang xử lý, đổi sau khi xong"
-            self.detector = det
-            self.detector_error = None
-        self.broadcast()
-        return True, None
 
     # ------------------------------------------------------------------ tiện ích
     def _message(self, text: str, level: str = "info", code: str | None = None):
@@ -200,14 +144,6 @@ class StationController:
         self._hw(self.hal.slot_gate, open_)
         self.hal.set_led("slot", "open" if open_ else "closed")
 
-    def _pending_summary(self, user: User | None = None) -> dict:
-        """Tiền chờ chọn = tiền các mẻ vừa bỏ + số dư cũ của người dùng (gọi trong app context)."""
-        txs = Transaction.query.filter(Transaction.id.in_(self.pending_ids)).all() if self.pending_ids else []
-        new = sum(t.amount for t in txs)
-        balance = int(user.balance or 0) if user else 0
-        return {"amount": new + balance, "new_amount": new, "balance": balance,
-                "bottles": sum(t.bottles for t in txs), "cans": sum(t.cans for t in txs), "count": len(txs)}
-
     def _station(self):
         return settings.get_station(self.station_id)
 
@@ -223,14 +159,13 @@ class StationController:
         with self.app.app_context():
             station = self._station()
             price_bottle, price_can = settings.get_prices()
-            user = db.session.get(User, self.user_id) if self.user_id else None
-            pending = self._pending_summary(user) if user else None
             payout_in = (max(0, int(self.payout_deadline - time.monotonic() + 0.999))
-                         if self.payout_deadline is not None else None)
+                         if self.payout_deadline is not None and self._waiting_choice() else None)
             return {
                 "state": self.state,
                 "processing": self.state in PROCESSING_STATES,
-                "user": user_to_dict(user) if user else None,
+                "user": self._person(),
+                "otp": {"ok": self.otp_ok, "stage": self.otp_stage, "locked": self.otp_locked},
                 "sensors": dict(self.hal.sensors),
                 "door_locked": self.door_locked,
                 "intake_busy": self._sorter_running,
@@ -251,13 +186,12 @@ class StationController:
                 "prices": {"bottle": price_bottle, "can": price_can},
                 "last_result": self.last_result,
                 "last_scan": self.last_scan,
-                "pending": pending,
+                "pending": self._pending_summary(),
                 "payout_in": payout_in,
                 "last_payout": self.last_payout,
                 "last_slot": self.last_slot,
                 "countdown": self.countdown,
                 "detector_error": self.detector_error,
-                "detector_kind": self.detector_kind,
                 "banks": self.app.config["BANKS"],
             }
 
@@ -288,307 +222,6 @@ class StationController:
         except HardwareError as e:
             log.warning("Hardware: %s", e)
 
-    def touch(self):
-        """Ghi nhận có thao tác của người dùng (reset đồng hồ tự đăng xuất)."""
-        self.last_activity = time.monotonic()
-        if self.countdown is not None:
-            self.countdown = None
-            self.broadcast()
-
-    # ------------------------------------------------------------------ phiên người dùng (số điện thoại)
-    def lookup_phone(self, phone: str) -> dict:
-        """Màn hình trạm: nhập SĐT -> có tài khoản chưa (chỉ trả tên đã che bớt)."""
-        phone = user_service.normalize_phone(phone)
-        if not user_service.valid_phone(phone):
-            return {"ok": False, "error": "Số điện thoại không hợp lệ (10 số, bắt đầu bằng 03, 05, 07, 08, 09)"}
-        with self.app.app_context():
-            user = user_service.find_by_phone(phone)
-            if user is None:
-                return {"ok": True, "found": False}
-            if not user.is_active:
-                return {"ok": False, "error": "Tài khoản này đang bị khóa, vui lòng liên hệ nhân viên"}
-            return {"ok": True, "found": True, "name": user_service.mask_name(user.name),
-                    "balance": int(user.balance or 0)}
-
-    def login_phone(self, phone: str) -> dict:
-        with self.app.app_context():
-            user = user_service.find_by_phone(phone)
-            uid = user.id if user and user.is_active else None
-        if uid is None:
-            return {"ok": False, "error": "Không tìm thấy tài khoản"}
-        return {"ok": self.select_user(uid)}
-
-    def register(self, phone: str, name: str) -> dict:
-        """Số điện thoại mới: đăng ký nhanh tại trạm rồi vào phiên luôn."""
-        with self.app.app_context():
-            try:
-                uid = user_service.create_user(phone, name, self.station_id).id
-            except user_service.UserError as e:
-                return {"ok": False, "error": str(e)}
-        return {"ok": self.select_user(uid)}
-
-    def select_user(self, user_id: int) -> bool:
-        with self._lock:
-            if self.state in PROCESSING_STATES:
-                self._message("Máy đang xử lý, vui lòng chờ trong giây lát", "warning", "busy")
-                return False
-            if self.state != IDLE:
-                self._message("Trạm đang có người sử dụng", "warning", "busy")
-                return False
-            if self.maintenance:
-                self._message("Trạm đang được bảo trì / thu gom, vui lòng chờ", "warning", "maintenance")
-                return False
-            if self._station_full():
-                self._message("Trạm đã đầy, vui lòng quay lại sau", "error", "full")
-                return False
-            with self.app.app_context():
-                user = db.session.get(User, user_id)
-                if not user or not user.is_active:
-                    self._message("Không tìm thấy người dùng", "error", "no_user")
-                    return False
-                user.last_used_at = datetime.now()
-                user.last_station_id = self.station_id
-                db.session.commit()
-                self.idle_timeout = settings.get_int("idle_timeout_sec")
-                name = user_service.mask_name(user.name)
-                balance = int(user.balance or 0)
-            self.user_id = user_id
-            self.last_result = None
-            self.last_payout = None
-            self.last_scan = None
-            self.pending_ids = []
-            self.payout_deadline = None
-            self.countdown = None
-            self._door_opened = False
-            self._session_rejects = 0
-            self.touch()
-            self.state = READY
-            waiting = self._sorter_running
-            if not waiting:
-                self._set_lock(False)
-        self.broadcast()
-        if balance:
-            self._message(f"Xin chào {name}. Bạn còn {format_vnd(balance)} chưa nhận – chọn cách nhận bất cứ lúc nào",
-                          "info", "balance")
-        elif waiting:
-            self._message(f"Xin chào {name}. Chờ chút, máy đang phân loại mẻ trước", "info", "welcome")
-        else:
-            self._message(f"Xin chào {name}. Mời mở cửa, rút khay, bỏ chai nhựa / lon rồi đẩy khay vào và đóng cửa",
-                          "info", "welcome")
-        return True
-
-    def logout(self, reason: str = "user") -> None:
-        with self._lock:
-            if self.state in PROCESSING_STATES or self.state == IDLE:
-                return
-            held = self._hold() if self.pending_ids else None
-            self.state = IDLE
-            self.user_id = None
-            self.last_result = None
-            self.last_payout = None
-            self.last_scan = None
-            self.payout_deadline = None
-            self.countdown = None
-            self._door_opened = False
-            self._set_alarm(False)
-            # Cửa đang mở thì chưa khóa được – sẽ khóa khi cửa đóng (xem on_sensor)
-            if self.hal.sensors["door_closed"] and not self.door_locked:
-                self._set_lock(True)
-        self.broadcast()
-        if held:
-            self._message(f"Đã giữ {held['amount_text']} vào số dư của bạn – lần sau nhập số điện thoại ở bất kỳ trạm nào để nhận",
-                          "info", "held")
-        if reason == "timeout":
-            self._message("Đã tự đăng xuất do không có thao tác trong 2 phút", "info", "timeout")
-        if not self.hal.sensors["door_closed"]:
-            self._message("Vui lòng đóng cửa khoang nạp", "warning", "close_door")
-
-    def continue_session(self) -> bool:
-        with self._lock:
-            if self.state == RESULT:
-                if self.pending_ids:
-                    self._message("Vui lòng chọn Từ thiện, Chuyển vào STK hoặc Lấy voucher trước", "warning", "choose_payout")
-                    return False
-                self.state = READY
-                self.last_result = None
-                self.last_payout = None
-        self.touch()
-        self.broadcast()
-        return True
-
-    def tick(self):
-        """Gọi mỗi giây: hết giờ chọn -> giữ tiền vào số dư; tự đăng xuất."""
-        held = None
-        with self._lock:
-            if self.state not in SESSION_STATES:
-                return
-            if self.payout_deadline is not None and time.monotonic() >= self.payout_deadline and self.pending_ids:
-                held = self._hold()
-                self.touch()
-        if held:
-            self._message(f"Đã giữ {held['amount_text']} vào số dư – bấm chọn cách nhận bất cứ lúc nào, "
-                          "hoặc lần sau nhập số điện thoại ở bất kỳ trạm nào", "info", "held")
-            self.broadcast()
-            return
-        with self._lock:
-            remaining = self.idle_timeout - (time.monotonic() - self.last_activity)
-            warn = self.app.config["LOGOUT_WARNING_SEC"]
-        if remaining <= 0:
-            self.logout("timeout")
-        elif remaining <= warn:
-            sec = int(remaining + 0.999)
-            if sec != self.countdown:
-                self.countdown = sec
-                self._emit("session:countdown", {"seconds": sec})
-
-    # ------------------------------------------------------------------ nhận tiền: từ thiện / chuyển vào STK / voucher
-    def _arm_payout_deadline(self):
-        if self.pending_ids and self.state == RESULT and self.payout_deadline is None:
-            with self.app.app_context():
-                sec = settings.get_int("payout_timeout_sec")
-            self.payout_deadline = time.monotonic() + sec
-
-    def extend_payout(self) -> bool:
-        """Người dùng đang nhập ngân hàng + STK: gia hạn đồng hồ chọn."""
-        with self._lock:
-            if self.payout_deadline is None:
-                return False
-            with self.app.app_context():
-                sec = settings.get_int("payout_timeout_sec")
-            self.payout_deadline = time.monotonic() + sec
-            self.touch()
-        self.broadcast()
-        return True
-
-    def print_voucher(self) -> dict:
-        """Nút "In voucher" trên màn hình: máy in nhiệt in phiếu voucher vừa tạo (tối đa 3 lần / voucher)."""
-        with self._lock:
-            lp = self.last_payout
-            if self.user_id is None or not lp or lp.get("method") != "voucher" or not lp.get("voucher"):
-                return {"ok": False, "error": "Không có voucher để in"}
-            if lp.get("printed", 0) >= 3:
-                return {"ok": False, "error": "Voucher này đã in 3 lần"}
-            lp["printed"] = lp.get("printed", 0) + 1
-            v = lp["voucher"]
-            with self.app.app_context():
-                code = self._station().code
-            data = {"code": v["code"], "amount": v["amount"], "expires_at": v["expires_at"], "url": v.get("url"),
-                    "qr_svg": v.get("qr_svg"), "station": code}
-            self.touch()
-        self._hw(self.hal.print_voucher, data)
-        self._message("Đang in voucher – mời lấy phiếu ở khe in dưới màn hình", "info", "print")
-        self.broadcast()
-        return {"ok": True}
-
-    def save_balance(self) -> dict:
-        """Nút "Lưu vào tài khoản": cộng tiền các mẻ vừa bỏ vào số dư của số điện thoại (tích lũy dần,
-        rút bằng chuyển khoản / voucher / từ thiện vào lần sau, ở bất kỳ trạm nào)."""
-        with self._lock:
-            if self.state not in SESSION_STATES or self.user_id is None:
-                return {"ok": False, "error": "Không có phiên người dùng"}
-            if not self.pending_ids:
-                return {"ok": False, "error": "Không có tiền mới để lưu"}
-            held = self._hold()
-            self.last_payout = {"method": "save", "amount": held["amount"], "amount_text": held["amount_text"],
-                                "balance": held["balance"], "balance_text": format_vnd(held["balance"])}
-            self.touch()
-        self._message(f"Đã lưu {held['amount_text']} vào tài khoản – số dư hiện tại {format_vnd(held['balance'])}",
-                      "success", "save")
-        self._emit("payout", {"method": "save", "amount": held["amount"], "station_id": self.station_id})
-        self.broadcast()
-        return {"ok": True}
-
-    def _hold(self) -> dict | None:
-        """Hết giờ không chọn: tiền các mẻ vừa bỏ cộng vào số dư người dùng. Gọi khi đang giữ _lock."""
-        ids, self.pending_ids = self.pending_ids, []
-        self.payout_deadline = None
-        with self.app.app_context():
-            txs = Transaction.query.filter(Transaction.id.in_(ids)).all()
-            user = db.session.get(User, self.user_id)
-            amount = sum(t.amount for t in txs)
-            now = datetime.now()
-            for t in txs:
-                t.payout, t.paid_at = "held", now
-            user.balance = int(user.balance or 0) + amount
-            db.session.commit()
-            balance = int(user.balance)
-        return {"amount": amount, "amount_text": format_vnd(amount), "balance": balance}
-
-    def _do_payout(self, method: str, bank: str | None = None, account: str | None = None,
-                   base_url: str = "") -> dict:
-        """Trả toàn bộ tiền chờ (mẻ vừa bỏ + số dư cũ). Gọi khi đang giữ _lock. Lỗi nhập -> ValueError."""
-        with self.app.app_context():
-            user = db.session.get(User, self.user_id)
-            txs = Transaction.query.filter(Transaction.id.in_(self.pending_ids)).all() if self.pending_ids else []
-            balance = int(user.balance or 0)
-            amount = sum(t.amount for t in txs) + balance
-            if amount <= 0:
-                raise ValueError("Không có tiền để nhận")
-            last4 = voucher = None
-            if method == "transfer":
-                account = "".join(c for c in str(account or "") if c.isdigit())
-                if bank not in self.app.config["BANKS"]:
-                    raise ValueError("Vui lòng chọn ngân hàng")
-                if not 6 <= len(account) <= 19:
-                    raise ValueError("Số tài khoản gồm 6–19 chữ số")
-                last4 = account[-4:]          # chỉ lưu 4 số cuối để đối soát, KHÔNG lưu STK đầy đủ
-            po = Payout(user_id=user.id, station_id=self.station_id, method=method, amount=amount,
-                        bank=bank if method == "transfer" else None, account_last4=last4, created_at=datetime.now())
-            if method == "voucher":
-                voucher = voucher_service.create_voucher(user.id, self.station_id, amount)
-                po.voucher_id = voucher.id
-            db.session.add(po)
-            db.session.flush()
-            now = datetime.now()
-            for t in txs:
-                t.payout, t.paid_at, t.payout_id = method, now, po.id
-            # giao dịch đã giữ vào số dư trước đó cũng gắn vào lần nhận này
-            if balance:
-                for t in Transaction.query.filter_by(user_id=user.id, payout="held", payout_id=None):
-                    t.payout_id = po.id
-            user.balance = 0
-            if method == "transfer":
-                user.total_received = int(user.total_received or 0) + amount
-            elif method == "charity":
-                user.total_donated = int(user.total_donated or 0) + amount
-            else:
-                user.total_voucher = int(user.total_voucher or 0) + amount
-            db.session.commit()
-            info = {
-                "method": method, "amount": amount, "amount_text": format_vnd(amount),
-                "bottles": sum(t.bottles for t in txs), "cans": sum(t.cans for t in txs),
-                "from_balance": balance,
-                "bank": po.bank, "account": f"****{last4}" if last4 else None,
-                "voucher": voucher_service.voucher_to_dict(voucher, qr=True, base_url=base_url) if voucher else None,
-                "total_received": int(user.total_received), "total_donated": int(user.total_donated),
-                "total_voucher": int(user.total_voucher), "payout_id": po.id,
-            }
-        self.pending_ids = []
-        self.payout_deadline = None
-        self.last_payout = info
-        return info
-
-    def payout(self, method: str, bank: str | None = None, account: str | None = None, base_url: str = "") -> dict:
-        if method not in PAYOUTS:
-            return {"ok": False, "error": "Cách nhận không hợp lệ"}
-        with self._lock:
-            if self.state not in SESSION_STATES or self.user_id is None:
-                return {"ok": False, "error": "Không có phiên người dùng"}
-            try:
-                info = self._do_payout(method, bank, account, base_url or self.app.config["PUBLIC_BASE_URL"])
-            except ValueError as e:
-                return {"ok": False, "error": str(e)}
-            self.touch()
-        if method == "transfer":
-            self._message(f"Đã chuyển {info['amount_text']} vào {info['bank']} {info['account']}", "success", "transfer")
-        elif method == "charity":
-            self._message(f"Cảm ơn bạn đã góp {info['amount_text']} vào quỹ từ thiện", "success", "charity")
-        else:
-            self._message(f"Đã tạo voucher {info['amount_text']} – quét mã QR để dùng", "success", "voucher")
-        self._emit("payout", {k: v for k, v in info.items() if k != "voucher"} | {"station_id": self.station_id})
-        self.broadcast()
-        return {"ok": True}
-
     # ------------------------------------------------------------------ cảm biến
     def on_sensor(self, name: str, value: bool):
         if name not in SENSOR_NAMES:
@@ -599,6 +232,8 @@ class StationController:
             if self.state in SESSION_STATES:
                 self.touch()
             if name == "door_closed":
+                if self.in_session:
+                    self.log_event("door", detail="Đóng cửa" if value else "Mở cửa")
                 if not value and self.state in SESSION_STATES:
                     self._door_opened = True
                 elif value and self.state == IDLE and not self.door_locked:
@@ -720,7 +355,7 @@ class StationController:
         if scan_failed:
             msg = "Rác chồng lên nhau, camera không nhìn rõ. Vui lòng mở cửa, dàn rác ra rồi đóng cửa"
         elif decision == "accept":
-            msg = f"Nhận {bottles} chai nhựa, {cans} lon – {format_vnd(amount)}"
+            msg = f"Nhận {count_text(bottles, cans)}: {format_vnd(amount)}"
         elif decision == "empty":
             msg = "Khay trống"
         else:
@@ -795,6 +430,7 @@ class StationController:
         summary = self._summary(dets, decision, scan_failed)
 
         if decision == "empty":
+            self._log("scan", detail="Khay trống")
             self._emit_scan(frame, dets, summary, None)
             return self._finish_intake(self._resume_state, None, message=("Khay trống – chưa có rác", "info"))
 
@@ -802,7 +438,7 @@ class StationController:
             bottles, cans, amount = summary["bottles"], summary["cans"], summary["amount"]
             tx = self._new_tx("accepted", attempts, bottles, cans, amount)
             self._save_scan(tx, frame)
-            db.session.commit()
+            self._log("scan", amount=amount, detail=count_text(bottles, cans), tx_id=tx.id)
             if amount > 0:
                 self.pending_ids.append(tx.id)
             result = {"status": "accepted", "tx_id": tx.id, "bottles": bottles, "cans": cans, "amount": amount,
@@ -816,7 +452,7 @@ class StationController:
         tx = self._new_tx("scan_failed" if scan_failed else "rejected", attempts)
         self._save_scan(tx, frame)
         rejected = [] if scan_failed else self._save_rejected(tx, frame, dets)
-        db.session.commit()
+        self._log("scan_reject", detail=summary["message"], result="fail", tx_id=tx.id)
         result = {"status": tx.status, "tx_id": tx.id, "bottles": 0, "cans": 0, "amount": 0,
                   "rejected": rejected, "message": summary["message"]}
         self._emit_scan(frame, dets, summary, result)
@@ -832,11 +468,10 @@ class StationController:
         with self._lock:
             if result is not None:
                 self.last_result = result
-            self.state = state if self.user_id else IDLE
+            self.state = state if self.user_id or self.guest_phone else IDLE
             self.door_locked = keep_locked
             if popped:
                 self._door_opened = True   # cửa đã bung hé -> người dùng đóng lại là quét lại
-            self._arm_payout_deadline()
             self.touch()
         if not keep_locked and not popped:
             try:
@@ -856,13 +491,14 @@ class StationController:
         """Bỏ rác lạ nhiều lần (trong phiên hoặc trong 24 giờ cùng số điện thoại) -> sự cố an ninh."""
         with self._lock:
             self._session_rejects += 1
-            n, uid = self._session_rejects, self.user_id
+            n, uid, phone = self._session_rejects, self.user_id, self.guest_phone
         with self.app.app_context():
+            who = Transaction.user_id == uid if uid else Transaction.guest_phone == phone
             day = Transaction.query.filter(
-                Transaction.user_id == uid, Transaction.status == "rejected",
-                Transaction.created_at >= datetime.now() - timedelta(days=1)).count() if uid else 0
+                who, Transaction.status == "rejected",
+                Transaction.created_at >= datetime.now() - timedelta(days=1)).count() if uid or phone else 0
             lim_s, lim_d = settings.get_int("security_reject_session"), settings.get_int("security_reject_day")
-        if n >= lim_s or (uid and day >= lim_d):
+        if n >= lim_s or day >= lim_d:
             self._security("reject_repeat", f"Bỏ rác lạ {n} lần trong phiên, {day} lần trong 24 giờ")
 
     def on_security(self, name: str, value) -> bool:
@@ -906,11 +542,14 @@ class StationController:
                 return False
             self._sec_last[kind] = now
             uid = self.user_id
+            public = detail
+            if self.guest_phone:      # vãng lai không có tài khoản để gắn vào sự cố -> ghi SĐT ở phần mô tả (chỉ admin xem)
+                detail += f" · Khách vãng lai {self.guest_phone} ({'đã' if self.phone_verified else 'chưa'} xác minh)"
         self._message(SECURITY_TEXT[kind], "error", "security")
-        self._spawn(lambda: self._record_security(kind, detail, uid))
+        self._spawn(lambda: self._record_security(kind, detail, uid, public))
         return True
 
-    def _record_security(self, kind: str, detail: str, uid):
+    def _record_security(self, kind: str, detail: str, uid, public: str):
         """Chụp ảnh camera giám sát, lưu sự cố, báo admin (luồng nền)."""
         shot = {}
         try:
@@ -931,16 +570,19 @@ class StationController:
                     img.save(folder / name, quality=85)
                     setattr(ev, col, f"security/{name}")
             db.session.commit()
-            info = {"id": ev.id, "kind": kind, "detail": ev.detail, "station_id": self.station_id,
+            info = {"id": ev.id, "kind": kind, "detail": public, "station_id": self.station_id,
                     "station_code": self._station().code, "created_at": ev.created_at.isoformat(" ", "seconds")}
-        log.warning("An ninh trạm %s: %s – %s", self.station_id, kind, detail)
+        log.warning("An ninh trạm %s: %s – %s", self.station_id, kind, public)
         self._emit("security", info)
 
     # ------------------------------------------------------------------ giao dịch + lưu ảnh
-    def _new_tx(self, status, attempts, bottles=0, cans=0, amount=0, source="tray", user_id="session") -> Transaction:
+    def _new_tx(self, status, attempts, bottles=0, cans=0, amount=0, source="tray") -> Transaction:
         pb, pc = settings.get_prices()
-        tx = Transaction(station_id=self.station_id, user_id=self.user_id if user_id == "session" else user_id, source=source,
-                         bottles=bottles, cans=cans, price_bottle=pb, price_can=pc,
+        # bỏ vào lỗ từ thiện trong lúc người khác dùng khay: không gắn với người đang dùng
+        mine = source == "tray" or self.state == SLOT
+        uid, phone = (self.user_id, self.guest_phone) if mine else (None, None)
+        tx = Transaction(station_id=self.station_id, user_id=uid, is_guest=uid is None, guest_phone=phone,
+                         phone_verified=bool(phone and self.phone_verified), source=source, bottles=bottles, cans=cans, price_bottle=pb, price_can=pc,
                          amount=amount, status=status, scan_attempts=attempts)
         db.session.add(tx)
         db.session.flush()
@@ -963,7 +605,7 @@ class StationController:
                                         bbox_x1=d.bbox[0], bbox_y1=d.bbox[1], bbox_x2=d.bbox[2],
                                         bbox_y2=d.bbox[3], crop_path=rel))
             rejected.append({"label": d.label, "label_vi": labels_vi.get(d.label, d.label),
-                             "confidence": round(d.confidence, 4), "crop_url": f"/media/{rel}",
+                             "confidence": round(d.confidence, 4), "crop_url": f"{self.app.config['MEDIA_URL']}/{rel}",
                              "bbox": list(d.bbox)})
         return rejected
 
@@ -1023,6 +665,9 @@ class StationController:
             unlock = self.state in SESSION_STATES and self.door_locked
             if unlock:
                 self._set_lock(False)
+            waiting = unlock and self.state == READY and not self.pending_ids and self.sorter["state"] != "error"
+        if waiting:                                # người đang chờ tới lượt mở cửa
+            self._message("Máy đã xử lý xong, mời mở cửa bỏ chai, lon", "info", "ready")
 
     def _sort(self, frame: Frame, dets: list):
         cfg = self.app.config
@@ -1126,9 +771,9 @@ class StationController:
         self._jam_clear.set()
         return True
 
-    def _belt_route(self, fallback=None, source: str = "sorter") -> tuple[str, object, Frame | None]:
+    def _belt_route(self, fallback=None, source: str = "sorter", seen=None) -> tuple[str, object, Frame | None]:
         """Vật vừa tới dưới camera băng chuyền -> nhận diện -> hẹn giờ thanh gạt -> thùng.
-        Trả về (loại, detection, ảnh)."""
+        Trả về (loại, detection, ảnh). seen(loại, detection, ảnh): gọi ngay khi nhận diện xong, trước khi gạt."""
         cfg = self.app.config
         frame = self.hal.capture("belt")
         dets = self._detect(frame)
@@ -1150,6 +795,8 @@ class StationController:
         self._emit_frame("belt:frame", frame, dets, info, max_size=(320, 240))
         with self._lock:
             self.sorter["last"] = info
+        if seen:
+            seen(kind, best, frame)
         self.hal.belt_sort(kind, delay)
         self._bin_add(kind)
         return kind, best, frame
@@ -1160,6 +807,7 @@ class StationController:
         with self._lock:
             if self._belt_busy or self._sorter_running or self.detector is None:
                 return False
+            self._slot_begin()
             self._belt_busy = True
             self._belt_free.clear()
         self.broadcast()
@@ -1178,27 +826,54 @@ class StationController:
 
     def _slot(self):
         self._await_drop()                         # vật từ ống lỗ từ thiện rơi qua phễu xuống băng
-        kind, det, frame = self._belt_route(source="slot")
+        self._belt_route(source="slot", seen=self._slot_seen)
+        self._finish_slot()
+
+    def _slot_seen(self, kind: str, det, frame):
+        """Camera băng chuyền vừa nhận ra món: tính tiền và báo màn hình ngay, không đợi gạt vào thùng."""
         labels_vi = self.app.config["LABEL_VI"]
         name = labels_vi.get(det.label, det.label) if det else "Vật không rõ"
         ok = kind in ("bottle", "can")
+        amount = calc_amount(int(kind == "bottle"), int(kind == "can"), *settings.get_prices()) if ok else 0
         tx = self._new_tx("accepted" if ok else "rejected", 1, int(kind == "bottle"), int(kind == "can"),
-                          0, source="slot", user_id=None)
+                          amount, source="slot")
         self._save_scan(tx, frame)
         rejected = self._save_rejected(tx, frame, [det]) if det is not None and not ok else []
         db.session.commit()
-        msg = (f"Cảm ơn bạn đã ủng hộ! {name} → thùng {'chai nhựa' if kind == 'bottle' else 'lon'}" if ok
-               else f"{name} không phải chai/lon → thùng rác khác. Lần sau hãy bỏ vào thùng rác 2 bên trạm nhé")
-        self._finish_slot({"status": "accepted" if ok else "rejected", "tx_id": tx.id, "kind": kind,
-                           "label_vi": name, "rejected": rejected, "message": msg})
+        result = {"status": "accepted" if ok else "rejected", "tx_id": tx.id, "kind": kind, "label_vi": name,
+                  "rejected": rejected, "amount": amount, "amount_text": format_vnd(amount), "direct": False}
+        if not ok:
+            self._log("slot_item", detail=f"{name}: không phải chai / lon, không tính tiền", result="fail", tx_id=tx.id,
+                      anon=self.state != SLOT)
+            result["message"] = (f"{name} không phải chai / lon nên không tính tiền, đã chuyển vào thùng rác khác. "
+                                 "Lần sau hãy bỏ vào thùng rác 2 bên trạm nhé")
+        elif amount > 0:
+            result |= self._slot_money(tx, name)
+            result["message"] = (f"Cảm ơn bạn! {name} {format_vnd(amount)} đã góp vào quỹ từ thiện" if result["direct"]
+                                 else f"Đã nhận {name}: +{format_vnd(amount)}")
+        else:
+            result["message"] = f"Đã nhận {name}"
+        self._slot_result(result)
 
-    def _finish_slot(self, result: dict):
+    def _slot_result(self, result: dict):
         result["at"] = time.time()
         with self._lock:
             self.last_slot = result
-            self._belt_busy = False
-            self._belt_free.set()
         level = {"accepted": "success", "rejected": "warning"}.get(result["status"], "warning")
         self._message(result["message"], level, "slot")
         self._emit("slot:result", result)
         self.broadcast()
+
+    def _finish_slot(self, result: dict | None = None):
+        with self._lock:
+            self._belt_busy = False
+            self._belt_free.set()
+            if self.state == SLOT and not self.pending_ids:     # không có món nào tính được tiền
+                self._clear_session()
+                self.state = IDLE
+            if self.state == SLOT:
+                self.touch()
+        if result:
+            self._slot_result(result)
+        else:
+            self.broadcast()

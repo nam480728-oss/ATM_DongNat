@@ -8,14 +8,18 @@ import * as THREE from 'three';
 import { L } from './street.js';
 import { mesh } from '../world.js';
 import { flyTo } from '../ui/viewButtons.js';
+import { live } from '../station/textures.js';
 import { toast } from '../ui/toast.js';
+import { icon } from '../ui/icons.js';
 
 const WALLET_KEY = 'peace.wallet.v1';
 const vnd = (n) => Number(n || 0).toLocaleString('vi-VN') + 'đ';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const NO_SHOP = 'Chưa có cửa hàng demo. Admin bật ở trang Voucher – cửa hàng';
+const day = (s) => String(s).slice(0, 10).split('-').reverse().join('/');
 const ST = { active: 'Còn hiệu lực', used: 'Đã dùng', expired: 'Hết hạn', void: 'Đã hủy', missing: 'Không tồn tại' };
 
-function signTex(name) {
+const signTex = live((name) => {
   const c = document.createElement('canvas'); c.width = 1536; c.height = 256;
   const g = c.getContext('2d');
   const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#0ea5e9'); gr.addColorStop(1, '#0369a1');
@@ -26,7 +30,7 @@ function signTex(name) {
   g.fillText('Nhận voucher tái chế PEACE · Mở cửa 24/7', 64, 205);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   return t;
-}
+});
 function shelfTex() {
   const c = document.createElement('canvas'); c.width = 512; c.height = 256;
   const g = c.getContext('2d');
@@ -44,7 +48,7 @@ function shelfTex() {
   return t;
 }
 
-function shelfSign(text) {
+const shelfSign = live((text) => {
   const c = document.createElement('canvas'); c.width = 512; c.height = 96;
   const g = c.getContext('2d');
   g.fillStyle = '#0369a1'; g.fillRect(0, 0, 512, 96);
@@ -52,7 +56,7 @@ function shelfSign(text) {
   g.fillText(text, 256, 50);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   return t;
-}
+});
 
 /** Dựng cửa hàng (hệ tọa độ phố): mặt tiền ở z = SHOP.z, quay về phía đường (-Z). */
 export function buildShop(city) {
@@ -117,7 +121,7 @@ export function buildShop(city) {
   city.add(g);
   city.updateMatrixWorld(true);     // khung phố đóng băng ma trận -> tính 1 lần cho cửa hàng vừa thêm
   g.userData.action = 'shop';
-  g.userData.hint = 'PEACE Mart – bấm để vào quầy thu ngân dùng voucher';
+  g.userData.hint = 'PEACE Mart: bấm để vào quầy thu ngân dùng voucher';
   return { group: g, counterLocal: new THREE.Vector3(-2.3, 1.3, 1.5) };
 }
 
@@ -137,8 +141,8 @@ export function setupShop(ctx, stations) {
 
   // ---- giao diện: nút ví ở thanh trên + bảng ví + màn hình thu ngân
   const btn = document.createElement('button');
-  btn.type = 'button'; btn.className = 'wallet-btn';
-  document.querySelector('.topbar')?.insertBefore(btn, document.querySelector('.topbar .hint'));
+  btn.type = 'button'; btn.className = 'tool-btn'; btn.title = 'Ví voucher';
+  document.getElementById('tools').append(btn);
   const panel = document.createElement('aside');
   panel.className = 'wallet hidden';
   panel.setAttribute('aria-label', 'Ví voucher');
@@ -146,8 +150,8 @@ export function setupShop(ctx, stations) {
   const pos = document.createElement('section');
   pos.className = 'cashier hidden';
   pos.setAttribute('aria-label', 'Quầy thu ngân');
-  pos.innerHTML = `<header><b>Quầy thu ngân · ${esc(window.DEMO_SHOP?.name || 'PEACE Mart')}</b>
-    <button type="button" class="mini ghost" data-close>Rời cửa hàng</button></header>
+  pos.innerHTML = `<header><b>Quầy thu ngân ${esc(window.DEMO_SHOP?.name || 'PEACE Mart')}</b>
+    <button type="button" class="mini line" data-close>Rời cửa hàng</button></header>
     <div class="scan-strip" aria-label="Máy quét voucher ở quầy"></div>
     <iframe title="Màn hình thu ngân (trang cửa hàng)" src="about:blank"></iframe>`;
   document.body.appendChild(pos);
@@ -159,19 +163,19 @@ export function setupShop(ctx, stations) {
     // máy quét ở quầy: voucher đang cầm (phiếu giấy trước) -> bấm Quét là trừ luôn
     const scanList = [...active].sort((a, b) => (b.paper ? 1 : 0) - (a.paper ? 1 : 0));
     strip.innerHTML = scanList.length
-      ? `<span>📷 Máy quét:</span>${scanList.map((v) => `<button type="button" class="mini scan" data-scan="${esc(v.code)}">${v.paper ? '📄' : '📱'} Quét ${esc(v.code)} · ${vnd(v.amount)}</button>`).join('')}`
-      : '<span class="muted">Chưa cầm voucher nào – in phiếu ở trạm (nút In voucher) rồi bấm vào phiếu để cầm</span>';
+      ? `<span>${icon('scan')}Máy quét</span>${scanList.map((v) => `<button type="button" class="mini scan" data-scan="${esc(v.code)}">Quét ${esc(v.code)} (${vnd(v.amount)})</button>`).join('')}`
+      : '<span class="muted">Chưa cầm voucher nào. In phiếu ở trạm rồi bấm vào phiếu để cầm</span>';
     ctx.player?.setHolding?.(active.some((v) => v.paper));
-    btn.innerHTML = `🎫 Ví voucher <b>${active.length}</b>`;
+    btn.innerHTML = `${icon('ticket')}<span>Ví voucher</span><b>${active.length}</b>`;
     btn.classList.toggle('has', active.length > 0);
-    panel.innerHTML = `<div class="wallet-head"><b>Ví voucher của bạn</b><button type="button" class="mini ghost" data-x aria-label="Đóng ví">✕</button></div>
+    panel.innerHTML = `<div class="wallet-head"><b>Ví voucher của bạn</b><button type="button" class="sq" data-x aria-label="Đóng ví">${icon('close')}</button></div>
       <p class="muted small">Voucher lấy ở trạm tự lưu vào đây (trên trình duyệt này). Dùng ở cửa hàng đối diện.</p>
       ${wallet.length ? `<ul>${wallet.map((v) => `<li class="${v.status}">
-          <div><b class="mono">${v.paper ? '📄 ' : ''}${esc(v.code)}</b><small>${v.paper ? 'Phiếu giấy đang cầm · ' : ''}${esc(ST[v.status] || v.status)}${v.status === 'active' && v.expires_at ? ` · hạn ${esc(v.expires_at.slice(0, 10))}` : ''}${v.merchant ? ` · ${esc(v.merchant)}` : ''}</small></div>
+          <div><b class="mono">${esc(v.code)}</b><small>${[v.paper && v.status === 'active' && 'Phiếu giấy đang cầm', ST[v.status] || v.status, v.status === 'active' && v.expires_at && `hạn ${day(v.expires_at)}`, v.merchant].filter(Boolean).map(esc).join(', ')}</small></div>
           <span class="amt">${vnd(v.amount)}</span>
           ${v.status === 'active' ? `<button type="button" class="mini" data-use="${esc(v.code)}">${open ? 'Đưa mã cho thu ngân quét' : 'Ra cửa hàng dùng'}</button>` : ''}
-        </li>`).join('')}</ul>` : '<p class="empty">Chưa có voucher nào – bỏ chai / lon ở trạm rồi chọn <b>Lấy voucher</b>.</p>'}
-      <form data-add class="wallet-add"><input name="code" placeholder="Thêm mã DN-XXXX-XXXX" aria-label="Thêm mã voucher" autocomplete="off"><button class="mini ghost">Thêm</button></form>`;
+        </li>`).join('')}</ul>` : '<p class="empty">Chưa có voucher nào. Bỏ chai, lon ở trạm rồi chọn <b>In voucher</b>.</p>'}
+      <form data-add class="wallet-add"><input name="code" placeholder="Thêm mã DN-XXXX-XXXX" aria-label="Thêm mã voucher" autocomplete="off"><button class="mini line">Thêm</button></form>`;
   }
   async function refresh() {
     if (!wallet.length) return render();
@@ -197,8 +201,8 @@ export function setupShop(ctx, stations) {
   // voucher vừa tạo ở trạm (state.last_payout.voucher) -> vào ví
   ctx.bridge.onState((s) => {
     const v = s?.last_payout?.voucher;
-    if (v && add(v)) {
-      toast(`Đã lưu voucher ${vnd(v.amount)} vào ví – dùng ở PEACE Mart đối diện`, 'success');
+    if (v && !ctx.tour?.on && add(v)) {
+      toast(`Đã lưu voucher ${vnd(v.amount)} vào ví, dùng ở PEACE Mart đối diện`, 'success');
       btn.classList.add('bump'); setTimeout(() => btn.classList.remove('bump'), 900);
     }
   });
@@ -226,7 +230,7 @@ export function setupShop(ctx, stations) {
     else if (d.type === 'peace:scan-failed') toast(`Quét không thành công: ${d.error || ''}`, 'error');
     else if (d.type === 'peace:paid') {
       const o = d.order;
-      toast(`Đã mua ${o.items.reduce((n, i) => n + i.qty, 0)} món – ${o.voucher ? `voucher trừ ${vnd(o.voucher_amount)}, ` : ''}tiền mặt ${vnd(o.cash_amount)}`, 'success');
+      toast(`${o.items.length ? `Đã mua ${o.items.reduce((n, i) => n + i.qty, 0)} món` : 'Đã thanh toán'} – ${o.voucher ? `voucher trừ ${vnd(o.voucher_amount)}, ` : ''}${o.card_amount ? `thẻ voucher trừ ${vnd(o.card_amount)}, ` : ''}tiền mặt ${vnd(o.cash_amount)}`, 'success');
       bought.unshift(...o.items.map((i) => `${i.name} × ${i.qty}`));
       cart.length = 0; renderCart(); refresh();
     }
@@ -245,8 +249,8 @@ export function setupShop(ctx, stations) {
     return catalog;
   };
   const cartBtn = document.createElement('button');
-  cartBtn.type = 'button'; cartBtn.className = 'wallet-btn cart-btn';
-  document.querySelector('.topbar')?.insertBefore(cartBtn, document.querySelector('.topbar .hint'));
+  cartBtn.type = 'button'; cartBtn.className = 'tool-btn'; cartBtn.title = 'Giỏ hàng';
+  document.getElementById('tools').append(cartBtn);
   const cartPanel = document.createElement('aside');
   cartPanel.className = 'wallet cart hidden';
   cartPanel.setAttribute('aria-label', 'Giỏ hàng');
@@ -258,15 +262,15 @@ export function setupShop(ctx, stations) {
   const cartTotal = () => cart.reduce((n, l) => n + l.price * l.qty, 0);
   function renderCart() {
     const n = cart.reduce((k, l) => k + l.qty, 0);
-    cartBtn.innerHTML = `🛒 Giỏ hàng <b>${n}</b>`;
+    cartBtn.innerHTML = `${icon('cart')}<span>Giỏ hàng</span><b>${n}</b>`;
     cartBtn.classList.toggle('has', n > 0);
-    cartPanel.innerHTML = `<div class="wallet-head"><b>Giỏ hàng</b><button type="button" class="mini ghost" data-x aria-label="Đóng giỏ">✕</button></div>
-      ${cart.length ? `<ul>${cart.map((l, i) => `<li class="active"><div><b>${esc(l.icon || '')} ${esc(l.name)}</b><small>${vnd(l.price)} × ${l.qty}</small></div>
+    cartPanel.innerHTML = `<div class="wallet-head"><b>Giỏ hàng</b><button type="button" class="sq" data-x aria-label="Đóng giỏ">${icon('close')}</button></div>
+      ${cart.length ? `<ul>${cart.map((l, i) => `<li class="active"><div><b>${esc(l.name)}</b><small>${vnd(l.price)} × ${l.qty}</small></div>
         <span class="amt">${vnd(l.price * l.qty)}</span>
-        <div class="qty-row"><button type="button" class="mini ghost" data-dec="${i}">−</button><button type="button" class="mini ghost" data-inc="${i}">+</button></div></li>`).join('')}</ul>
+        <div class="qty-row"><button type="button" class="mini line" data-dec="${i}" aria-label="Bớt 1">${icon('minus')}</button><button type="button" class="mini line" data-inc="${i}" aria-label="Thêm 1">${icon('plus')}</button></div></li>`).join('')}</ul>
         <p class="cart-total">Tổng: <b>${vnd(cartTotal())}</b></p>
-        <p class="muted small">Ra <b>quầy thu ngân</b> (bên trái cửa vào) bấm <kbd>E</kbd> để thanh toán – voucher trừ trước, thiếu trả tiền mặt.</p>`
-        : '<p class="empty">Giỏ trống – vào PEACE Mart, đứng trước kệ bấm <kbd>E</kbd> để chọn hàng.</p>'}
+        <p class="muted small">Ra <b>quầy thu ngân</b> (bên trái cửa vào) bấm <kbd>E</kbd> để thanh toán. Voucher trừ trước, thiếu thì trả tiền mặt.</p>`
+        : '<p class="empty">Giỏ đang trống. Vào PEACE Mart, đứng trước kệ bấm phím E để chọn hàng.</p>'}
       ${bought.length ? `<p class="muted small">Đã mua: ${bought.slice(0, 6).map(esc).join(', ')}</p>` : ''}`;
     if (open) sendCart();
   }
@@ -289,8 +293,8 @@ export function setupShop(ctx, stations) {
   });
   async function openPicker(cats, title) {
     const list = (await loadCatalog()).filter((p) => !cats || cats.includes(p.category));
-    picker.innerHTML = `<header><b>${esc(title)}</b><button type="button" class="mini ghost" data-x>Đóng (Esc)</button></header>
-      <div class="pk-grid">${list.map((p) => `<button type="button" class="pk-item" data-p="${p.id}"><span class="ic">${esc(p.icon || '🛍️')}</span>
+    picker.innerHTML = `<header><b>${esc(title)}</b><button type="button" class="mini line" data-x>Đóng (Esc)</button></header>
+      <div class="pk-grid">${list.map((p) => `<button type="button" class="pk-item" data-p="${p.id}">${icon(p.category)}
         <span>${esc(p.name)}</span><b>${vnd(p.price)}</b></button>`).join('') || '<p class="empty">Kệ trống</p>'}</div>
       <p class="muted small">Bấm món để bỏ vào giỏ. Giỏ hiện: <b data-sum>${vnd(cartTotal())}</b></p>`;
     picker.classList.remove('hidden');
@@ -327,7 +331,7 @@ export function setupShop(ctx, stations) {
     return null;
   }
   function openCounter() {
-    if (!window.DEMO_SHOP) { toast('Chưa có cửa hàng demo – admin bật "Demo" ở tab Cửa hàng', 'warning'); return; }
+    if (!window.DEMO_SHOP) { toast(NO_SHOP, 'warning'); return; }
     shopObj.group.updateWorldMatrix(true, false);
     world.copy(shopObj.counterLocal).applyMatrix4(shopObj.group.matrixWorld);
     ctx.player?.enterShopMode({ pos: [world.x + 1.9, 2.7, L.SHOP.z + 0.25], target: [world.x - 0.4, 1.0, world.z] });   // chéo từ trên: thấy cả quầy lẫn nhân vật
@@ -341,8 +345,8 @@ export function setupShop(ctx, stations) {
   // ---- vào / rời cửa hàng
   const world = new THREE.Vector3();
   function openShop() {
-    if (!window.DEMO_SHOP) { toast('Chưa có cửa hàng demo – admin bật "Cửa hàng demo" ở tab Cửa hàng', 'warning'); return; }
-    if (ctx.serverState?.user) { toast('Bạn đang đăng nhập ở trạm – bấm Kết thúc trên màn hình trạm trước khi qua đường', 'warning'); return; }
+    if (!window.DEMO_SHOP) { toast(NO_SHOP, 'warning'); return; }
+    if (ctx.serverState?.user) { toast('Bạn đang dùng trạm. Bấm Kết thúc trên màn hình trạm trước khi qua đường', 'warning'); return; }
     shopObj.group.updateWorldMatrix(true, false);
     world.copy(shopObj.counterLocal).applyMatrix4(shopObj.group.matrixWorld);
     // đứng ngoài cửa kính, nhìn vào quầy thu ngân
@@ -365,7 +369,7 @@ export function setupShop(ctx, stations) {
   // bấm vào cửa hàng (ở bất kỳ góc nhìn nào): đưa nhân vật vào đứng trước quầy thu ngân
   function goCounter() {
     if (!ctx.player) { openShop(); return; }
-    if (ctx.serverState?.user) { toast('Bạn đang đăng nhập ở trạm – bấm Kết thúc trên màn hình trạm trước khi qua cửa hàng', 'warning'); return; }
+    if (ctx.serverState?.user) { toast('Bạn đang dùng trạm. Bấm Kết thúc trên màn hình trạm trước khi qua cửa hàng', 'warning'); return; }
     const P = ctx.player.P;
     P.x = SH.x - 2.4; P.z = SH.z + 0.8; P.yaw = 0;          // mặt hướng vào quầy
     openCounter();

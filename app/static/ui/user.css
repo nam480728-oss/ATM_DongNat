@@ -1,0 +1,124 @@
+/* Trang người dùng (dùng kèm ui.css, khung templates/web/app.html) */
+.top .mark { display: none; margin-right: auto; }
+.who { display: flex; align-items: center; gap: 18px; font-weight: 600; min-width: 0; }
+.who .link { white-space: nowrap; flex: none; }
+.who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40vw; }
+.view { min-width: 0; min-height: 60vh; }
+.view h1 { font-size: clamp(26px, 2.1vw, 38px); font-weight: 800; letter-spacing: -.025em; margin-bottom: 20px; }
+.view h2 { font-size: 19px; font-weight: 700; margin-bottom: 12px; }
+.panel > .empty { padding-top: 0; }
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 20px; }
+.head h1, .head h2 { margin: 0; }
+.panel > .head { margin-bottom: 4px; }
+.month { width: auto; min-height: 46px; font-size: 16px; }
+
+/* lưới tràn hết bề ngang */
+.board { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: clamp(14px, 1.2vw, 24px); }
+.board > .wide, .trio > .wide { grid-column: 1 / -1; }
+.duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(14px, 1.2vw, 24px); }
+.trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(14px, 1.2vw, 24px); }
+
+/* số dư (xanh lá) + thẻ voucher (xanh biển) */
+.money-panel, .card-panel { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 26px; min-height: 230px; padding: clamp(20px, 2vw, 36px); border-radius: 28px; background: var(--green); color: #fff; }
+.card-panel { background: var(--sea); }
+.money-panel dl, .card-panel dl { margin: 0; position: relative; z-index: 1; }
+.money-panel dt, .card-panel dt { font-size: 17px; color: #e2f5e8; }
+.money-panel dd, .card-panel dd { margin: 2px 0 0; font-weight: 800; font-size: clamp(38px, 4.2vw, 76px); line-height: 1.1; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.card-panel dd { font-size: clamp(32px, 2.9vw, 54px); }
+.money-panel > .pic, .card-panel > .pic { position: absolute; right: clamp(8px, 2vw, 44px); top: 50%; width: clamp(110px, 12vw, 220px); height: auto; aspect-ratio: 1; transform: translateY(-50%) rotate(-8deg); }
+.card-panel > .pic { opacity: .55; right: -18px; }
+.money-panel .btn-row, .card-panel .btn-row { position: relative; z-index: 1; }
+.money-panel .btn-main { background: var(--sun); color: var(--pine); } .money-panel .btn-main:hover { background: #ffd876; }
+.money-panel .btn-line, .card-panel .btn-line { border-color: transparent; color: var(--green-dark); } .card-panel .btn-line { color: #074f64; }
+.money-panel .btn-line:hover, .card-panel .btn-line:hover { background: var(--green-bg); }
+
+/* ba ô số có hình */
+.tally { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(10px, 1.2vw, 24px); margin: 0; }
+.tally:not(.wide) { margin-bottom: clamp(14px, 1.2vw, 24px); }
+.tally div { display: grid; grid-template-columns: auto 1fr; column-gap: clamp(10px, 1.1vw, 22px); align-items: center; padding: clamp(14px, 1.3vw, 24px) clamp(14px, 1.5vw, 28px); border-radius: var(--r); }
+.tally .pic { grid-row: span 2; width: clamp(48px, 4.4vw, 76px); height: clamp(48px, 4.4vw, 76px); }
+.tally dt { align-self: end; font-size: 15px; line-height: 1.35; color: #33473b; }
+.tally dd { align-self: start; margin: 0; font-weight: 800; font-size: clamp(22px, 2vw, 36px); line-height: 1.2; letter-spacing: -.02em; color: var(--pine); font-variant-numeric: tabular-nums; }
+.t-sea { background: var(--sea-bg); } .t-green { background: var(--green-bg); } .t-coral { background: var(--coral-bg); } .t-sun { background: var(--sun-bg); }
+
+/* danh sách dòng */
+.rows { list-style: none; margin: 0; padding: 0; }
+.rows li { display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; align-items: center; padding: 13px 0; border-bottom: 1px solid var(--line); }
+.rows li:last-child { border-bottom: 0; }
+.rows b { font-weight: 600; }
+.rows .r { text-align: right; font-variant-numeric: tabular-nums; }
+.rows .amt { font-weight: 700; white-space: nowrap; font-size: 17px; }
+.rows small { color: var(--muted); font-size: 14px; }
+.plus { color: var(--green); }
+.bad { color: var(--red); }
+.empty { padding: 20px 0; color: var(--muted); }
+.pills { margin: 0 0 14px; } .pills button { background: #fff; }
+.pills button:hover { background: var(--green-bg); }
+.review { margin: 0 0 22px; display: grid; grid-template-columns: auto 1fr; gap: 12px 20px; max-width: 480px; }
+.review dt { color: var(--muted); }
+.review dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.review .big { font-size: 30px; line-height: 1.2; font-weight: 800; color: var(--green-dark); }
+.done { max-width: 620px; margin: clamp(8px, 6vh, 72px) auto 0; padding: clamp(28px, 4vw, 56px); text-align: center; }
+.done .tick { width: 84px; height: 84px; padding: 18px; margin: 0 auto; border-radius: 50%; background: var(--green); color: #fff; stroke-width: 2.6; }
+.done h1 { margin: 20px 0 8px; }
+.done p { margin-bottom: 26px; font-size: 17px; }
+.done .btn-row { justify-content: center; }
+.give { background: var(--coral-bg); } .give > .pic { width: 76px; height: 76px; margin-bottom: 12px; }
+.give .quick button { background: #fff; }
+
+/* thẻ voucher */
+.card-face { position: relative; overflow: hidden; border-radius: 24px; padding: clamp(20px, 2vw, 32px); background: var(--sea); color: #fff; display: grid; gap: 6px; justify-items: start; }
+.card-face span { font-size: 16px; color: #dff4fa; }
+.card-face strong { font-size: clamp(38px, 3.8vw, 64px); line-height: 1.1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.card-face .pic { position: absolute; right: -14px; top: 12px; width: 170px; height: 170px; opacity: .5; transform: rotate(-10deg); }
+.card-face .btn { position: relative; margin-top: 34px; background: var(--sun); color: var(--pine); }
+.card-face .btn:hover { background: #ffd876; }
+.card-face .btn:disabled { background: #fff; opacity: .85; }
+.qr { border-radius: 24px; padding: 24px; text-align: center; margin-top: 16px; background: var(--mist); }
+.qr svg { width: min(290px, 100%); height: auto; margin: 0 auto; border-radius: 14px; background: #fff; }
+.qr .code { font: 700 26px/1.4 ui-monospace, Consolas, monospace; letter-spacing: .06em; margin-top: 10px; }
+.qr .life { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin: 14px 0 8px; }
+.qr .life i { display: block; height: 100%; width: 100%; background: var(--sea); transform-origin: left; }
+.slips { display: grid; gap: 10px; }
+.slips details { border-radius: 16px; background: var(--sea-bg); padding: 0 18px; }
+.slips summary { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 14px 0; cursor: pointer; list-style: none; }
+.slips summary::-webkit-details-marker { display: none; }
+.slips summary b { font-family: ui-monospace, Consolas, monospace; font-size: 17px; }
+.slips .amt { font-weight: 800; font-size: 19px; }
+.slips small { color: #3d5560; display: block; }
+.slips .qr { background: #fff; margin-top: 0; }
+
+/* bản đồ */
+.find { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(340px, 1fr); gap: clamp(14px, 1.2vw, 24px); align-items: start; }
+#map { height: calc(100vh - 220px); min-height: 360px; border-radius: 24px; background: var(--sea-bg); z-index: 0; }
+.pin { display: grid; place-items: center; width: 30px !important; height: 30px !important; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 12px 4px 0; font-size: 15px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.atm { grid-template-columns: minmax(0, 1fr) 118px !important; }
+.atm .btn { grid-column: 1 / -1; justify-self: start; min-height: 42px; padding: 0 16px; margin-top: 8px; }
+.lv { font-size: 14px; font-weight: 600; text-align: right; }
+.lv i { display: block; height: 8px; margin-top: 5px; border-radius: 4px; background: var(--green-bg); overflow: hidden; }
+.lv u { display: block; height: 100%; border-radius: 4px; background: var(--green); }
+.lv-high .lv { color: var(--amber); } .lv-high i { background: var(--sun-bg); } .lv-high u { background: #d98e04; }
+.lv-full .lv { color: var(--red); } .lv-full i { background: var(--red-bg); } .lv-full u { background: var(--red); }
+
+/* thanh menu dưới (điện thoại) */
+.dock { display: none; }
+@media (max-width: 1250px) { .trio { grid-template-columns: repeat(2, minmax(0, 1fr)); } .find { grid-template-columns: minmax(0, 1fr); } #map { height: 52vh; } }
+@media (max-width: 899px) {
+  .shell { padding-bottom: calc(66px + env(safe-area-inset-bottom)); }
+  .rail { position: static; height: auto; overflow: visible; } .rail > .mark, .rail-sea { display: none; }
+  .top { background: #fff; min-height: 62px; gap: 12px; margin-bottom: 16px; } .top .mark { display: inline-flex; font-size: 0; gap: 0; } .who { gap: 12px; }
+  .side { display: none; position: fixed; inset: auto 0 calc(64px + env(safe-area-inset-bottom)); z-index: 29; background: var(--pine); border-radius: 24px 24px 0 0; padding: 18px 14px; }
+  .side.open { display: grid; }
+  .side a, .side a[aria-current] { border-radius: 14px; }
+  .dock { position: fixed; inset: auto 0 0; z-index: 30; display: grid; grid-template-columns: repeat(5, 1fr); background: #fff; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+  .dock a, .dock button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 64px; border: 0; background: none; color: var(--muted); text-decoration: none; font: 500 12px/1.2 var(--font); cursor: pointer; }
+  .dock .ic { width: 24px; height: 24px; }
+  .dock [aria-current], .dock [aria-expanded="true"] { color: var(--green); font-weight: 700; }
+  .board, .duo, .trio { grid-template-columns: minmax(0, 1fr); }
+  .tally div { grid-template-columns: 1fr; row-gap: 4px; padding: 14px 12px; align-content: start; } .tally .pic { width: 44px; height: 44px; grid-row: auto; }
+  .tally dt { font-size: 13px; align-self: start; } .tally dd { font-size: 19px; }
+  .money-panel, .card-panel { min-height: 0; border-radius: 24px; }
+  .toast { bottom: 92px; }
+}

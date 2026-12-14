@@ -19,6 +19,14 @@ def last_result(ctx):
     return [d for e, d in ctx["events"] if e == "result"][-1]
 
 
+def otp(ctx, phone=None):
+    """Nhập đúng OTP (bản demo: 123456) cho người đang dùng trạm."""
+    assert ctx["ctrl"].otp_send(phone)["ok"]
+    r = ctx["ctrl"].otp_verify("123456")
+    assert r["ok"], r
+    return r
+
+
 def put(ctx, *labels):
     """Người dùng mở cửa, bỏ rác vào khoang nạp rồi đóng cửa."""
     ctrl, hal = ctx["ctrl"], ctx["hal"]
@@ -74,10 +82,10 @@ def test_valid_batch_paid_immediately_and_sorted(ctx):
     assert snap["sorter"]["state"] == "idle" and snap["sorter"]["done"] == 3
     with ctx["app"].app_context():
         assert db.session.get(Station, 1).storage_count == 3
-        assert db.session.get(User, uid).total_received == 0  # chờ người dùng chọn
-    assert ctx["ctrl"].payout("transfer", bank="Vietcombank", account="0123456789")["ok"]
+        assert db.session.get(User, uid).balance == 0  # chờ người dùng chọn
+    assert ctx["ctrl"].payout("save")["ok"]
     with ctx["app"].app_context():
-        assert db.session.get(User, uid).total_received == 700
+        assert db.session.get(User, uid).balance == 700
 
 
 def test_scan_result_event_has_image_and_boxes(ctx):
@@ -153,7 +161,7 @@ def test_station_full_blocks_new_session(ctx):
     put(ctx, "bottle_500", "bottle_500", "can_tall")
     with ctx["app"].app_context():
         assert db.session.get(Station, 1).is_full
-    assert ctx["ctrl"].payout("transfer", bank="Vietcombank", account="0123456789")["ok"]
+    assert ctx["ctrl"].payout("save")["ok"]
     ctx["ctrl"].logout()
     with ctx["app"].app_context():
         uid = create_user("0987654321", "B").id

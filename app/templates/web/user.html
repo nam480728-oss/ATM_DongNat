@@ -1,0 +1,26 @@
+{% extends "web/app.html" %}
+{% set icons = {'': 'home', 'quy-doi': 'bottle', 'bien-dong': 'list', 'rut-tien': 'bank', 'the-voucher': 'card', 'tu-thien': 'heart', 'tim-atm': 'pin', 'ca-nhan': 'user'} %}
+{% block title %}{{ tabs[tab] }} – PEACE{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='ui/user.css') }}">{% endblock %}
+{% block body %}user{% endblock %}
+{% block nav %}
+<nav class="side" aria-label="Menu người dùng">
+  {% for key, name in tabs.items() %}<a href="{{ url_for('user.page', tab=key or None) }}" data-tab="{{ key }}">{{ ic.icon(icons[key]) }}{{ name }}</a>
+  {% endfor %}
+</nav>
+{% endblock %}
+{% block bar %}<a class="mark" href="{{ url_for('main.home') }}">{{ ic.mark() }}PEACE</a><div class="who"><span id="who"></span><button class="link" data-logout>Đăng xuất</button></div>{% endblock %}
+{% block main %}
+<div class="app" data-tab="{{ tab }}" data-card-sec="{{ card_sec }}" data-demo="{{ demo_otp }}" data-banks='{{ banks|tojson }}'>
+  <div class="view" id="view" aria-live="polite"></div>
+</div>
+{% endblock %}
+{% block extra %}
+<nav class="dock" aria-label="Menu nhanh">
+  {% for key, name in [('', 'Tổng quan'), ('rut-tien', 'Rút tiền'), ('the-voucher', 'Thẻ'), ('tim-atm', 'Tìm ATM')] %}<a href="{{ url_for('user.page', tab=key or None) }}" data-tab="{{ key }}">{{ ic.icon(icons[key]) }}{{ name }}</a>
+  {% endfor %}<button data-more aria-expanded="false">{{ ic.icon('menu') }}Menu</button>
+</nav>
+<div id="tip" role="tooltip" hidden></div>
+<div class="toast" id="toast" role="status" aria-live="assertive"></div>
+<script type="module" src="{{ url_for('static', filename='ui/user.js') }}"></script>
+{% endblock %}

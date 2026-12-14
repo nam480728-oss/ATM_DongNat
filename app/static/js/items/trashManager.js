@@ -1,6 +1,6 @@
 // Quản lý rác trong mô phỏng (vật lý Rapier) + thực thi lệnh cơ cấu của back-end:
-//   tay người dùng -> khay ngăn kéo kín (rung, camera khay quét tính tiền + vẽ khung) -> cửa lật vách trái
-//   -> tay gắp lùa vào phễu nón -> rơi xuống băng chuyền (camera băng chuyền canh vật mới; kẹt -> server mở dần phễu)
+//   tay người dùng -> khay ngăn kéo kín (rung, camera khay quét tính tiền + vẽ khung) -> nắp trái ngả thành máng trượt
+//   -> tay gắp thả từng vật lên máng -> phễu nón -> rơi xuống băng chuyền (camera băng chuyền canh vật mới; kẹt -> server mở dần phễu)
 //   -> thanh gạt đẩy thẳng vào thùng chai / lon sát mép băng, tấm gạt chéo cuối băng -> thùng khác.
 //   Thêm: 2 thùng rác mini 2 bên hông trạm.
 import * as THREE from 'three';
@@ -17,9 +17,9 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const tw = (target, vars) => gsap().to(target, vars).then();
 const TR = D.TRAY, F = D.FUNNEL, B = D.BELT, BN = D.BINS, G = D.GANTRY;
 const SLIDE_END_X = -0.42;                          // cuối máng trượt dưới cổ phễu (interior.js)
-const _v = new THREE.Vector3();
+const _v = new THREE.Vector3(), _q = new THREE.Quaternion();
 
-function disposeItem(item) {
+export function disposeItem(item) {
   item.parent?.remove(item);
   item.traverse((o) => {
     if (o.isMesh) {
@@ -319,9 +319,11 @@ export function setupTrash(ctx, bridge, interior) {
   const beltHead = () => (T.belt.length ? [T.belt[T.belt.length - 1]] : []);       // vật vừa tới dưới camera
   const FLASH = { ring: 2.6, light: 2.2 };
 
-  // ============================================================ tay gắp: lùa vật vào phễu nón
+  // ============================================================ tay gắp: kẹp dọc theo vật, đưa ra đầu máng rồi thả
   const grip = interior.grip;
-  const RAISED = G.y - 0.2, HOVER = TR.y + 0.16;          // RAISED: đáy ngón cao hơn vách khay -> ra/vào khay an toàn
+  const CHUTE_X = TR.x - TR.w / 2;                         // mép khay = đầu máng trượt
+  ctx.onFrame.push(() => grip.update());
+  const RAISED = G.raised, HOVER = TR.y + 0.16;          // RAISED: đáy ngón cao hơn vách khay -> ra/vào khay an toàn
   const inTray = (x) => Math.abs(x - TR.x) < TR.w / 2 - 0.02;
   /** Tới (x, z) trong khay: đang ở ngoài khay (chỗ đỗ) thì nâng cao qua vách trước */
   async function enterTray(x, z) {
@@ -337,8 +339,9 @@ export function setupTrash(ctx, bridge, interior) {
     ]);
   }
   async function gripTo(prop, value, duration = 0.3) {
-    const s = { v: prop === 'bottom' ? grip.bottom : grip.spread };
-    await tw(s, { v: value, duration, ease: 'power2.inOut', onUpdate: () => (prop === 'bottom' ? grip.setBottom(s.v) : grip.setSpread(s.v)) });
+    const set = { bottom: grip.setBottom, spread: grip.setSpread, yaw: grip.setYaw }[prop];
+    const s = { v: grip[prop] };
+    await tw(s, { v: value, duration, ease: 'power2.inOut', onUpdate: () => set(s.v) });
   }
 
   bridge.on('capture', async ({ camera = 'tray', quick = false } = {}) => {
@@ -374,41 +377,50 @@ export function setupTrash(ctx, bridge, interior) {
 
   async function park() {
     await gripTo('bottom', RAISED, 0.25);
-    await moveGantry(G.park, (TR.z1 + TR.z2) / 2, 1.2);
+    await Promise.all([moveGantry(G.park, G.parkZ, 1.2), gripTo('yaw', 0, 0.3), gripTo('spread', 0.12, 0.3)]);
   }
 
   async function pushItem(item) {
     removeFrom(T.tray, item);
     setPickable(item, false);
-    const box = worldBox(item), c = box.getCenter(new THREE.Vector3());
-    const span = box.max.z - box.min.z;
-    // 1. tới trên vật, mở 2 ngón rộng hơn vật
-    await enterTray(c.x, c.z);
-    await Promise.all([gripTo('bottom', HOVER, 0.2), gripTo('spread', span + 0.07, 0.2)]);
-    // 2. hạ xuống ăn khớp khung vật, kẹp lại -> vật theo tay gắp
+    const c = worldBox(item).getCenter(new THREE.Vector3());
+    // trục dài của vật trên mặt bằng -> góc xoay cổ tay; bề ngang vuông góc với nó -> độ mở hàm kẹp
+    const sz = item.userData.size, wq = item.getWorldQuaternion(new THREE.Quaternion());
+    const axes = [[1, 0, 0, sz.x], [0, 1, 0, sz.y], [0, 0, 1, sz.z]].map(([x, y, z, l]) => ({ v: new THREE.Vector3(x, y, z).applyQuaternion(wq), l }));
+    const ax = axes[0].v;
+    let yaw = Math.hypot(ax.x, ax.z) > 0.5 ? Math.atan2(-ax.z, ax.x) : 0;
+    if (yaw > Math.PI / 2) yaw -= Math.PI; else if (yaw < -Math.PI / 2) yaw += Math.PI;
+    const span = Math.min(0.26, axes.reduce((n, { v, l }) => n + Math.abs(v.x * Math.sin(yaw) + v.z * Math.cos(yaw)) * l, 0));
+    // 1. tới trên vật, xoay cổ tay dọc theo vật, mở 2 hàm rộng hơn vật
+    await Promise.all([enterTray(c.x, THREE.MathUtils.clamp(c.z, TR.z1 + 0.05, 0.585)), gripTo('yaw', yaw, 0.35)]);
+    await Promise.all([gripTo('bottom', HOVER, 0.2), gripTo('spread', span + 0.06, 0.2)]);
+    // 2. hạ xuống, kẹp lại -> vật theo tay gắp (cả khi cổ tay xoay)
     await gripTo('bottom', TR.y + 0.006, 0.25);
-    await gripTo('spread', span + 0.008, 0.15);
+    await gripTo('spread', span + 0.012, 0.15);
     P.setKinematic(item, true);
-    const hubW = () => grip.hub.getWorldPosition(new THREE.Vector3());
-    const off = item.getWorldPosition(new THREE.Vector3()).sub(hubW());
-    const follow = () => { item.position.copy(ig.worldToLocal(hubW().add(off))); };
-    // 3. nhấc nhẹ, lùa qua cửa lật (đã thõng xuống) tới giữa miệng phễu – phễu giữ nguyên cổ hẹp
-    const long = item.userData.size.x > 0.11;
-    const s = { y: grip.bottom };
-    await tw(s, { y: TR.y + 0.1, duration: 0.2, onUpdate: () => { grip.setBottom(s.y); follow(); } });
-    const dur = Math.max(0.35, Math.hypot(grip.bridge.position.x - F.x, grip.head.position.z - F.z) / 0.7);
+    const wrist = grip.wrist, m4 = new THREE.Matrix4(), inv = new THREE.Matrix4(), junk = new THREE.Vector3();
+    wrist.updateWorldMatrix(true, false); item.updateWorldMatrix(true, false);
+    const hold = new THREE.Matrix4().copy(wrist.matrixWorld).invert().multiply(item.matrixWorld);
+    const follow = () => {
+      wrist.updateWorldMatrix(true, false);
+      m4.multiplyMatrices(wrist.matrixWorld, hold).premultiply(inv.copy(item.parent.matrixWorld).invert()).decompose(item.position, item.quaternion, junk);
+    };
+    // 3. nhấc lên, vừa đi vừa xoay cho vật nằm dọc theo máng, dừng khi đầu vật đã ở trên nắp dốc
+    const s = { y: grip.bottom, yaw };
+    await tw(s, { y: TR.y + 0.07, duration: 0.22, onUpdate: () => { grip.setBottom(s.y); follow(); } });
+    const xDrop = CHUTE_X - 0.05;
+    const dur = Math.max(0.4, Math.hypot(grip.bridge.position.x - xDrop, grip.head.position.z - F.z) / 0.7);
     await Promise.all([
-      tw(grip.bridge.position, { x: F.x + 0.01, duration: dur, ease: 'power1.inOut', onUpdate: follow }),
+      tw(grip.bridge.position, { x: xDrop, duration: dur, ease: 'power1.inOut', onUpdate: follow }),
       tw(grip.head.position, { z: F.z, duration: dur, ease: 'power1.inOut', onUpdate: follow }),
+      tw(s, { yaw: 0, duration: dur * 0.8, ease: 'power1.inOut', onUpdate: () => { grip.setYaw(s.yaw); follow(); } }),
     ]);
-    // 4. mở ngón -> vật rơi tự do vào phễu nón, lăn/lật theo thân nón xuống băng chuyền
-    await gripTo('spread', span + 0.08, 0.1);
+    await tw(s, { y: TR.y + 0.03, duration: 0.12, onUpdate: () => { grip.setBottom(s.y); follow(); } });
+    // 4. mở hàm -> vật rơi lên nắp dốc, chúc đầu trượt xuống phễu nón rồi xuống băng chuyền
+    await gripTo('spread', Math.min(0.3, span + 0.08), 0.1);
     P.setKinematic(item, false);
-    // ngón nhả một đầu trước -> vật chúc đầu xuống (chai dài dễ lật đứng mà lọt cổ phễu)
-    const ax = new THREE.Vector3(1, 0, 0).applyQuaternion(item.getWorldQuaternion(new THREE.Quaternion()));
-    const spin = new THREE.Vector3(0, 1, 0).cross(ax).normalize().multiplyScalar(long ? 5 : 2);
-    P.body(item)?.setLinvel({ x: rand(-0.03, 0.03), y: -0.4, z: rand(-0.03, 0.03) }, true);
-    P.body(item)?.setAngvel({ x: spin.x, y: 0, z: spin.z }, true);
+    P.body(item)?.setLinvel({ x: -0.45, y: -0.25, z: 0 }, true);
+    P.body(item)?.setAngvel({ x: 0, y: 0, z: 2.2 }, true);
     intoFunnel(item, { fromTray: true });
     await gripTo('bottom', HOVER, 0.25);
     changed();
@@ -441,15 +453,31 @@ export function setupTrash(ctx, bridge, interior) {
   async function holdInFunnel(item) {
     // vật nằm ngang mắc trong lòng nón (cổ hẹp) -> giữ nguyên chỗ tới khi phễu mở tới nấc của nó
     P.setKinematic(item, true);
-    const target = item.parent.worldToLocal(new THREE.Vector3(F.x + 0.01, F.mouth - 0.1, F.z));
+    const target = item.parent.worldToLocal(new THREE.Vector3(F.x - 0.04, F.mouth - 0.03, F.z));
     await Promise.all([
       tw(item.position, { x: target.x, y: target.y, z: target.z, duration: 0.35, ease: 'power2.in' }),
       tw(item.rotation, { x: 0, z: 0, duration: 0.35 }),
     ]);
   }
+  // Vật trong lòng nón: thân nón rung nhẹ làm vật dựng dọc và dồn về giữa cổ phễu (lực nhỏ mỗi khung hình, không nhấc đặt)
+  ctx.onFrame.push((dt) => {
+    for (const it of T.falling) {
+      const b = P.has(it) && !it.userData.jam && P.body(it);
+      if (!b || !b.isDynamic()) continue;
+      const p = b.translation();
+      if (p.y > F.mouth + 0.1 || p.y < F.neck - 0.16 || Math.abs(p.x - F.x) > F.rMouth || Math.abs(p.z - F.z) > F.rMouth) continue;
+      const k = Math.min(1, dt * 10), v = b.linvel(), w = b.angvel(), r = b.rotation();
+      _v.set(1, 0, 0).applyQuaternion(_q.set(r.x, r.y, r.z, r.w));
+      if (_v.y > 0) _v.negate();                                       // đầu nào đang thấp hơn thì chúc đầu đó xuống
+      const tx = _v.z * 7, tz = -_v.x * 7;                              // tích có hướng (trục vật × phương thẳng đứng)
+      b.setAngvel({ x: w.x + (tx - w.x) * k, y: w.y * (1 - k * 0.5), z: w.z + (tz - w.z) * k }, true);
+      const half = Math.min(0.5 * it.userData.size.x, 0.15);             // kéo ĐẦU THẤP của vật về đúng trục cổ phễu
+      b.setLinvel({ x: v.x + ((F.x - _v.x * half - p.x) * 6 - v.x) * k, y: Math.min(v.y, -0.25), z: v.z + ((F.z - _v.z * half - p.z) * 6 - v.z) * k }, true);
+    }
+  });
   /** Bảo đảm vật lọt cổ phễu và nằm trên băng (vật lý chưa kịp / lật sai thì đặt lại cho đúng) */
   async function ensurePass(item) {
-    if (!(await until(() => !P.has(item) || !inFunnel(item), 1200)) && P.has(item) && !item.userData.jam) {
+    if (!(await until(() => !P.has(item) || !inFunnel(item), 2600)) && P.has(item) && !item.userData.jam) {
       const b = P.body(item);                      // qua cổ phễu, nằm dọc theo băng
       b.setTranslation({ x: F.x + 0.03, y: F.neck - 0.22, z: F.z }, true);
       b.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
@@ -531,12 +559,17 @@ export function setupTrash(ctx, bridge, interior) {
     return { pushed: true };
   });
 
-  // cửa lật vách trái khay: lật xuống 180° (thõng sát ngoài miệng phễu) / dựng lên
+  // nắp trái của khay: xy-lanh hạ, nắp ngả ra ngoài thành máng trượt xuống phễu / kéo dựng lên cho khay kín lại
   bridge.on('tray_gate', async ({ open }) => {
     // mẻ mới bắt đầu phân loại -> chọn vật sẽ kẹt (cửa còn đóng/mở lại giữa mẻ khi rung khay thì giữ nguyên)
     if (open && !plan.active) { planJams(); plan.active = true; }
     if (!open && !T.tray.length) plan.active = false;
-    await tw(interior.gate.rotation, { z: open ? Math.PI : 0, duration: 0.6, ease: 'power2.inOut' });
+    const s = { t: interior.gate.state.t }, to = open ? 1 : 0;
+    const set = () => interior.gate.set(s.t);
+    if (s.t !== to) {
+      await tw(s, { t: to, duration: open ? 1.15 : 0.95, ease: open ? 'power2.in' : 'power1.inOut', onUpdate: set });
+      if (open) { await tw(s, { t: 0.97, duration: 0.08, ease: 'sine.out', onUpdate: set }); await tw(s, { t: 1, duration: 0.1, ease: 'sine.in', onUpdate: set }); }   // chạm cữ chặn, nảy nhẹ
+    }
     ctx.mech.gateOpen = !!open;
     return {};
   });
@@ -558,6 +591,32 @@ export function setupTrash(ctx, bridge, interior) {
     else if (T.belt.includes(it) || T.falling.includes(it)) respawnOnBelt(it);
     else { P.remove(it); disposeItem(it); }
   };
+  // Khay giữ vật bên trong: hàm kẹp ép mạnh hoặc lon lăn khi nắp ngả có thể làm vật xuyên / trượt khỏi khay
+  // -> chặn ngay ở mặt khay và 4 phía (như vách thật), không để rơi xuống sàn máy.
+  const EDGE = 0.03, IN = 0.05, halfW = TR.w / 2;
+  T.kept = 0;
+  ctx.onFrame.push(() => {
+    for (const it of T.tray) {
+      const b = P.has(it) && P.body(it);
+      if (!b || !b.isDynamic()) continue;
+      const t = b.translation();
+      const p = drawer.worldToLocal(_v.set(t.x, t.y, t.z));            // gốc: giữa mặt khay theo X, z theo trạm khi khay đóng
+      const low = p.y < -0.005, out = p.y < TR.wall && (Math.abs(p.x) > halfW + EDGE || p.z < TR.z1 - EDGE || p.z > TR.z2 + EDGE);
+      if (!low && !out) continue;
+      p.set(THREE.MathUtils.clamp(p.x, IN - halfW, halfW - IN), Math.max(p.y, 0.05), THREE.MathUtils.clamp(p.z, TR.z1 + IN, TR.z2 - IN - 0.02));
+      drawer.localToWorld(p);
+      b.setTranslation({ x: p.x, y: p.y, z: p.z }, true);
+      b.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      T.kept++;
+    }
+  });
+  // vật đã qua phễu mà lọt ra ngoài băng (xuống thùng, xuống sàn, sang khe thanh gạt) -> đặt lại trước camera băng chuyền
+  const offBelt = (it) => {
+    const t = P.has(it) && P.body(it).translation();
+    return !!t && (t.y < B.y - 0.05 || (t.y < B.y + 0.2 && Math.abs(t.z - B.z) > B.w / 2 + 0.06));
+  };
+
   const onBeltZone = (it) => { const p = it.getWorldPosition(_v); return p.y > B.y - 0.03 && p.y < B.y + 0.2 && Math.abs(p.z - B.z) < B.w / 2 + 0.03; };
 
   // ============================================================ băng chuyền + thanh gạt
@@ -578,7 +637,10 @@ export function setupTrash(ctx, bridge, interior) {
   };
   bridge.on('belt_wait', async ({ seconds = 10 }) => {
     T.falling = T.falling.filter((it) => P.has(it));
-    const ready = () => T.falling.find(atCam);
+    const ready = () => {
+      for (const it of T.falling) if (offBelt(it)) respawnOnBelt(it, B.camX - 0.12);
+      return T.falling.find(atCam);
+    };
     if (!ready()) await P.runBelt({ until: () => !!ready(), max: seconds });
     const it = ready();
     if (!it) return { arrived: false };
@@ -597,13 +659,16 @@ export function setupTrash(ctx, bridge, interior) {
     const p = interior.pushers[kind];
     if (p) {
       // xy-lanh bật: thanh gạt quét ngang băng -> vật trượt qua mép băng rơi thẳng vào thùng
-      await tw(p.push.position, { z: -(B.w + 0.05), duration: 0.22, ease: 'power3.out' });
+      P.pushing = true;
+      await tw(p.push.position, { z: -(B.w + 0.05), duration: 0.34, ease: 'sine.inOut' });
       gsap().to(p.push.position, { z: 0, duration: 0.3, delay: 0.15, ease: 'power2.inOut' });
     } else {
       // không có thanh gạt -> chạy tới tấm gạt chéo cuối băng, trượt vào thùng 'khác'
       await P.runBelt({ until: () => inBin(it) || !P.has(it), max: 6 });
     }
-    if (!(await until(() => inBin(it) || !P.has(it), 2000)) && P.has(it)) {
+    const fell = await until(() => inBin(it) || !P.has(it), 2000);
+    P.pushing = false;
+    if (!fell && P.has(it)) {
       const [x1, x2] = binOf(kind);                 // dự phòng mô phỏng: vật mắc mép -> thả vào đúng thùng
       P.body(it).setTranslation({ x: (x1 + x2) / 2, y: BN.y2 - 0.05, z: BN.z2 - 0.15 }, true);
     }
@@ -615,7 +680,7 @@ export function setupTrash(ctx, bridge, interior) {
   // ============================================================ vật nằm lại trong thùng
   // Mỗi thùng giữ tối đa BIN_KEEP vật thật (vật lý, chồng lên nhau); vượt quá thì vật cũ nhất gộp vào lớp rác nén
   // (khối mức đầy) dưới đáy. Kéo xe thùng ra: vật đi theo xe; nhân viên đổ thùng thì xóa hết.
-  const BIN_KEEP = 30;
+  const BIN_KEEP = 22;
   const binKindAt = (it) => {
     const t = P.body(it)?.translation();
     if (!t) return 'other';

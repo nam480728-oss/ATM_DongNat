@@ -33,7 +33,7 @@ export function setupTraffic(ctx) {
   ];
   const V = [];
   for (const lane of lanes) {
-    const n = lane.kind === 'car' ? 4 : 6;
+    const n = lane.kind === 'car' ? 1 : 2;       // ít xe cho phố thoáng: 2 ô tô, 4 xe máy
     for (let i = 0; i < n; i++) {
       const cruise = lane.kind === 'car' ? 7.5 + Math.random() * 2.5 : 6 + Math.random() * 2.5;
       V.push({ lane, kind: lane.kind, x: -HALF + (i + Math.random() * 0.6) * (2 * HALF / n), z: lane.z + (Math.random() - 0.5) * 0.3,

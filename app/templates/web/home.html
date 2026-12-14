@@ -1,0 +1,65 @@
+{% extends "web/base.html" %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='ui/home.css') }}">{% endblock %}
+{% block body %}home{% endblock %}
+{% macro vnd(n) %}{{ '{:,}'.format(n).replace(',', '.') }}đ{% endmacro %}
+{% set photos = {'user': 'cua-nguoi-dung', 'admin': 'cua-admin', 'cube': 'cua-demo-3d'} %}
+{% block links %}<nav class="jump" aria-label="Trong trang này"><a href="#cach-dung">Cách dùng</a><a href="#gia">Giá đổi</a><a href="#tram">Các trạm</a></nav>{% endblock %}
+{% block bar %}<a class="btn btn-main sign" href="{{ url_for('user.page') }}">Đăng nhập</a>{% endblock %}
+{% block main %}
+<section class="hero">
+  {{ ic.photo('hero', 2400, 1100, 'Trạm PEACE trên vỉa hè ven biển trong bản mô phỏng 3D', 'hero-img', lazy=false) }}
+  <div class="hero-text">
+    <h1>Đổi chai nhựa, lon nhôm lấy tiền ngay tại trạm</h1>
+    <p>Bỏ vào khay, máy tự nhận diện và đếm. Bạn nhận tiền, lấy voucher hoặc góp từ thiện.</p>
+  </div>
+</section>
+
+<nav class="doors" aria-label="Chọn nơi muốn vào">
+  {% for d in doors %}
+  <a class="door" href="{{ d.url }}">
+    <span class="door-pic">
+      {% if d.icon in photos %}{{ ic.photo(photos[d.icon], 1000, 750, lazy=false) }}
+      {% else %}<svg viewBox="130 130 940 705" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="{{ url_for('static', filename='ui/img/chai-lon.webp') }}" width="1200" height="900"/>
+        <g class="b"><rect x="131" y="267" width="219" height="417"/><text x="141" y="255">Chai</text><rect x="541" y="372" width="119" height="308"/><text x="551" y="360">Chai</text><rect x="841" y="338" width="172" height="339"/><text x="851" y="326">Chai</text></g>
+        <g class="c"><rect x="362" y="513" width="112" height="180"/><text x="372" y="501">Lon</text><rect x="715" y="475" width="112" height="222"/><text x="725" y="463">Lon</text></g></svg>{% endif %}
+    </span>
+    <span class="door-text"><span class="door-name">{{ d.name }}</span>{{ ic.icon('arrow') }}
+      <span class="door-note">{{ d.note }}</span></span>
+  </a>
+  {% endfor %}
+</nav>
+
+<section class="how" id="cach-dung" aria-labelledby="h-how">
+  <h2 id="h-how">Cách dùng trạm</h2>
+  <ol>
+    <li>{{ ic.photo('buoc-1', 1000, 750) }}<h3>Nhập số điện thoại</h3><p>Nhập ngay trên màn hình của trạm.</p></li>
+    <li>{{ ic.photo('buoc-2', 1000, 750) }}<h3>Bỏ chai, lon vào khay</h3><p>Đóng cửa lại, máy quét và đếm từng món. Vật khác được trả lại cho bạn.</p></li>
+    <li>{{ ic.photo('peace-mart', 1100, 825) }}<h3>Chọn cách nhận</h3><p>Nhận tiền, in voucher mua hàng hoặc góp vào quỹ từ thiện.</p></li>
+  </ol>
+  <ul class="ways" aria-label="Bốn cách nhận">
+    <li class="w-green">{{ ic.pic('wallet') }}<b>Cộng vào tài khoản</b><span>Để dành, rút khi cần</span></li>
+    <li class="w-white">{{ ic.pic('bank') }}<b>Chuyển về ngân hàng</b><span>Nhập số tài khoản tại trạm</span></li>
+    <li class="w-sea">{{ ic.pic('ticket') }}<b>In voucher mua hàng</b><span>Dùng ở cửa hàng liên kết</span></li>
+    <li class="w-coral">{{ ic.pic('heart') }}<b>Góp từ thiện</b><span>Chọn trên màn hình, hoặc bỏ thẳng vào lỗ từ thiện</span></li>
+  </ul>
+</section>
+
+<section class="prices" id="gia" aria-labelledby="h-price">
+  <div class="price-head"><h2 id="h-price">Giá đổi hiện tại</h2>
+    <p>10 chai và 10 lon đổi được <b class="num">{{ vnd(10 * price_bottle + 10 * price_can) }}</b></p></div>
+  <dl>
+    <div>{{ ic.pic('bottle') }}<dt>Chai nhựa</dt><dd class="num">{{ vnd(price_bottle) }}<small>/ chai</small></dd></div>
+    <div>{{ ic.pic('can') }}<dt>Lon nhôm</dt><dd class="num">{{ vnd(price_can) }}<small>/ lon</small></dd></div>
+  </dl>
+</section>
+
+<section class="beach" id="tram" aria-labelledby="h-st">
+  {{ ic.photo('bai-bien', 2200, 1008, 'Ba trạm PEACE đứng dọc bãi biển trong bản mô phỏng 3D', 'beach-img') }}
+  <div class="beach-card">
+    <h2 id="h-st">Các trạm đang hoạt động</h2>
+    <ul id="stations" aria-live="polite"><li class="muted">Đang tải…</li></ul>
+    <a class="btn btn-main" href="{{ url_for('main.areas') }}">Xem trên bản đồ</a>
+  </div>
+</section>
+<script type="module" src="{{ url_for('static', filename='ui/home.js') }}"></script>
+{% endblock %}

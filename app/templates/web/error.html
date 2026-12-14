@@ -1,0 +1,13 @@
+{% extends "web/base.html" %}
+{% block title %}{{ title }} – PEACE{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='ui/auth.css') }}">{% endblock %}
+{% block body %}split{% endblock %}
+{% block foot %}{% endblock %}
+{% block main %}
+<div class="door-side low">{{ ic.photo('chai-lon', 1000, 750, en=false, lazy=false) }}</div>
+<section class="auth">
+  <h1>{{ title }}</h1>
+  <p class="muted lead">{{ note }}</p>
+  <a class="btn btn-main" href="{{ url_for('main.home') }}">Về trang chủ</a>
+</section>
+{% endblock %}

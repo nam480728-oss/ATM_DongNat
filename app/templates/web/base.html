@@ -1,0 +1,32 @@
+{% import "web/_icons.html" as ic %}<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0c3a24">
+  <title>{% block title %}PEACE – ATM Đồng Nát thông minh{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='ui/img/icon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='ui/fonts.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='ui/ui.css') }}">
+  <script src="{{ url_for('static', filename='i18n/en.js') }}"></script>
+  <script src="{{ url_for('static', filename='i18n/i18n.js') }}"></script>
+  {% block head %}{% endblock %}
+</head>
+<body class="{% block body %}{% endblock %}">
+  <a class="skip" href="#main">Tới nội dung chính</a>
+  {% block frame %}
+  <header class="bar">
+    <a class="mark" href="{{ url_for('main.home') }}">{{ ic.mark() }}PEACE</a>
+    {% block links %}{% endblock %}
+    <div class="bar-end">{% block bar %}{% endblock %}<span data-lang-pick></span></div>
+  </header>
+  <main id="main">{% block main %}{% endblock %}</main>
+  {% block foot %}
+  <footer class="foot">
+    <p class="foot-mark">{{ ic.mark() }}PEACE</p>
+    <p>PEACE – ATM Đồng Nát thông minh. Bản demo: tiền và voucher trong hệ thống là mô phỏng.</p>
+  </footer>
+  {% endblock %}
+  {% endblock %}
+</body>
+</html>

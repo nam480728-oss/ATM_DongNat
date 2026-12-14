@@ -1,11 +1,14 @@
 import logging
 import mimetypes
+import threading
 import time
 
-from flask import Flask
+from flask import Flask, jsonify, render_template, request
 from flask_socketio import SocketIO
 from sqlalchemy import inspect
+from werkzeug.exceptions import HTTPException, InternalServerError
 
+from . import tour
 from .config import Config
 from .models import REQUIRED_COLUMNS, REQUIRED_TABLES, db
 
@@ -55,8 +58,10 @@ def create_app(config_class=Config, hal=None, detector="auto", spawn=None):
     from .detection import DetectorUnavailable, build_detector
     detector_error = None
     if detector == "auto":
+        # Trạm mô phỏng 3D luôn dùng bộ giả lập theo đáp án của cảnh 3D. DETECTOR (.env) dành cho máy thật (có hal riêng)
+        # và ảnh chụp thật, xem model_detector().
         try:
-            detector = build_detector(app.config)
+            detector = build_detector(app.config if hal else {**app.config, "DETECTOR": "mock"})
         except DetectorUnavailable as e:
             detector, detector_error = None, str(e)
             log.error("Detector: %s", e)
@@ -68,7 +73,7 @@ def create_app(config_class=Config, hal=None, detector="auto", spawn=None):
     app.extensions["stations"] = {}
     app.extensions["station_factory"] = lambda sid, hal=None: StationController(
         app, hal or SimulatedHardware(socketio, timeout=app.config["ACTUATOR_TIMEOUT_SEC"], room=f"sim:{sid}"),
-        app.extensions["station"].detector if "station" in app.extensions else detector,   # trạm mới dùng bộ nhận diện hiện tại
+        app.extensions["station"].detector if "station" in app.extensions else detector,   # mọi trạm dùng chung bộ nhận diện
         station_emitter(sid),
         spawn=spawn or (lambda fn: socketio.start_background_task(fn)),
         detector_error=app.extensions["station"].detector_error if "station" in app.extensions else detector_error,
@@ -91,15 +96,42 @@ def create_app(config_class=Config, hal=None, detector="auto", spawn=None):
             except OSError:
                 pass
 
-    from .routes import admin, api, main, shop
+    from .routes import admin, admin_reports, api, camera, main, shop, user   # noqa: F401 (admin_reports thêm API vào admin.bp)
     app.register_blueprint(main.bp)
+    app.register_blueprint(user.bp)
+    app.register_blueprint(camera.bp)
     app.register_blueprint(shop.bp)
     app.register_blueprint(api.bp)
     app.register_blueprint(admin.bp)
 
     from .sockets import register_socket_handlers
     register_socket_handlers(socketio)
+
+    if app.config["SECRET_KEY"] in ("dev-secret", "change-me"):
+        log.warning("SECRET_KEY trong .env đang là giá trị mẫu: người khác có thể giả phiên đăng nhập. Hãy đổi thành chuỗi ngẫu nhiên")
+    app.register_error_handler(HTTPException, error_page)
+    app.register_error_handler(Exception, crash_page)
     return app
+
+
+ERROR_TEXT = {404: ("Không tìm thấy trang này", "Đường dẫn có thể đã đổi hoặc gõ nhầm."),
+              413: ("Nội dung gửi lên quá lớn", "Vui lòng chọn file nhỏ hơn."),
+              500: ("Máy chủ gặp lỗi", "Vui lòng thử lại sau ít phút. Nếu vẫn lỗi, kiểm tra MySQL đã bật chưa.")}
+
+
+def error_page(e: HTTPException):
+    """Lỗi 4xx / 5xx: API trả JSON, trang web hiện trang báo lỗi cùng giao diện."""
+    if e.code is None or e.code < 400:
+        return e
+    title, note = ERROR_TEXT.get(e.code, ("Không mở được trang này", "Vui lòng quay lại trang chủ."))
+    if request.path.startswith("/api/"):
+        return jsonify({"error": title}), e.code
+    return render_template("web/error.html", title=title, note=note), e.code
+
+
+def crash_page(e: Exception):
+    log.exception("%s %s", request.method, request.path, exc_info=e)
+    return error_page(InternalServerError())
 
 
 ADMIN_EVENTS = {"state", "result", "payout", "slot:result"}
@@ -116,8 +148,25 @@ def station_emitter(sid: int):
     return emit
 
 
+_model_lock = threading.Lock()
+
+
+def model_detector(app):
+    """Bộ nhận diện cho ẢNH THẬT theo DETECTOR (.env), nạp ở lần dùng đầu (model YOLO mất vài giây).
+    Chưa dùng được (thiếu file model, thiếu thư viện) -> DetectorUnavailable."""
+    from .detection import build_detector
+    with _model_lock:
+        if "model" not in app.extensions:
+            app.extensions["model"] = build_detector(app.config)
+        return app.extensions["model"]
+
+
 def get_controller(app, sid, create: bool = True):
-    """Controller của trạm `sid` (tạo khi trạm được mở lần đầu, nếu trạm có trong CSDL và đang hoạt động)."""
+    """Controller của trạm `sid` (tạo khi trạm được mở lần đầu, nếu trạm có trong CSDL và đang hoạt động).
+    sid dạng 'tour-...' = ATM tạm của một lượt Xem tự động."""
+    if tour.is_tour(sid):
+        t = tour.get(app, sid)
+        return t.ctrl if t else None
     stations = app.extensions["stations"]
     try:
         sid = int(sid)
@@ -136,13 +185,20 @@ def get_controller(app, sid, create: bool = True):
 
 def start_ticker(app):
     """Luồng nền gọi controller.tick() của mọi trạm mỗi giây (giữ tiền khi hết giờ chọn, tự đăng xuất)."""
+    tour.wipe(app)
+
     def loop():
         while True:
             time.sleep(1)
-            for ctrl in list(app.extensions["stations"].values()):
+            tours = app.extensions.get("tours", {})
+            for ctrl in [*app.extensions["stations"].values(), *(t.ctrl for t in list(tours.values()))]:
                 try:
                     ctrl.tick()
                 except Exception:
                     log.exception("tick failed")
+            try:
+                tour.sweep(app)
+            except Exception:
+                log.exception("tour sweep failed")
 
     socketio.start_background_task(loop)

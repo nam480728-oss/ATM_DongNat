@@ -128,5 +128,5 @@ def test_index_shows_three_street_stations(ctx):
                             Station(id=4, name="Trạm 4", code="DNG-004")])
         db.session.commit()
     c = ctx["client"]
-    html = c.get("/?station=4").get_data(as_text=True)
+    html = c.get("/demo-3d/my-khe?station=4").get_data(as_text=True)
     assert "window.STREET" in html and "DNG-004" in html and "DNG-002" not in html.split("window.STREET")[1].split(";")[0]

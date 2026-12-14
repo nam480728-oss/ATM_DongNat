@@ -1,21 +1,18 @@
-<!doctype html>
-<html lang="vi">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Đăng nhập quản trị – ATM Đồng Nát</title>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ url_for('static', filename='admin/admin.css') }}">
-</head>
-<body class="login-page">
-  <form class="login-card" method="post" action="{{ url_for('admin.login') }}">
-    <div class="logo">♻</div>
-    <h1>Quản trị trạm</h1>
-    <p class="muted">ATM Đồng Nát</p>
-    {% if error %}<div class="alert">{{ error }}</div>{% endif %}
-    <label for="password">Mật khẩu</label>
-    <input id="password" name="password" type="password" autocomplete="current-password" autofocus required>
-    <button type="submit" class="btn primary">Đăng nhập</button>
+{% extends "web/base.html" %}
+{% block title %}Đăng nhập Admin – PEACE{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='ui/auth.css') }}">{% endblock %}
+{% block body %}split{% endblock %}
+{% block foot %}{% endblock %}
+{% block bar %}<a class="back" href="{{ url_for('main.home') }}">{{ ic.icon('back') }}Trang chủ</a>{% endblock %}
+{% block main %}
+<div class="door-side low">{{ ic.photo('cua-admin', 1000, 750, lazy=false) }}</div>
+<section class="auth">
+  <h1>Admin</h1>
+  <p class="muted lead">Dành cho người quản lý ATM, người dùng và tiền.</p>
+  <form class="form" method="post" action="{{ url_for('admin.login') }}">
+    <label>Mật khẩu<input name="password" type="password" autocomplete="current-password" autofocus required></label>
+    {% if error %}<p class="err" role="alert">{{ error }}</p>{% endif %}
+    <button class="btn btn-main">Đăng nhập</button>
   </form>
-</body>
-</html>
+</section>
+{% endblock %}

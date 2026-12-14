@@ -22,6 +22,11 @@ Thumbs.db
 models/data/
 models/runs/
 models/data_da_xu_ly/
+models/data_khay/
+models/data_tu_chup/
+models/data_final/
+models/_tam_data_final/
+models/tools/sam2.1_l.pt
 
 # Trọng số công cụ tải sẵn > 100 MB (GitHub không nhận) – tự tải lại khi chạy script cần dùng
 models/tools/clip/

@@ -231,12 +231,11 @@ export function buildStreet(ctx) {
     const z = -8.5 - (i % 3) * 2.2;
     const u = umbrellaSet(x, z, sandY(z), i);
     decor.add(u.group);
-    if (i % 2 === 0) loungers.push({ ...u.seats[0], rot: Math.PI });
-    if (i % 3 === 0) loungers.push({ ...u.seats[1], rot: Math.PI });
+    if (i === 4) loungers.push({ ...u.seats[0], rot: Math.PI });
   });
   [[-16, -12], [-5, -13.5], [6, -12.8], [18, -14]].forEach(([x, z], i) => {
     decor.add(towel(x, z, sandY(z), i));
-    loungers.push({ x, z: z - 0.05, y: sandY(z), rot: i % 2 ? 0 : Math.PI });
+    if (i === 2) loungers.push({ x, z: z - 0.05, y: sandY(z), rot: Math.PI });
   });
   decor.add(lifeguardTower(-6, -15, sandY(-15)));
   // cọ ven kè + cọ trên cát
@@ -259,17 +258,17 @@ export function buildStreet(ctx) {
   baked.name = 'decor';
   city.add(baked);
 
-  // ---- người
+  // ---- người (ít cho dễ nhìn trạm): 6 trên vỉa hè, 3 trên cát, 5 dưới biển, 2 nằm phơi nắng
   const crowd = buildCrowd({
     walkLanes: [
-      { z: 2.55, x1: -H + 5, x2: H - 5, count: 7, spread: 0.2 },
-      { z: 3.2, x1: -H + 5, x2: H - 5, count: 6, spread: 0.2 },
-      { z: 12.1, x1: -H + 5, x2: H - 5, count: 6, spread: 0.3 },
-      { z: 13.0, x1: -H + 5, x2: H - 5, count: 4, spread: 0.2 },
-      { z: -6.5, y: sandY(-6.5), x1: -40, x2: 40, count: 5, slow: true, swim: true, spread: 1 },
-      { z: S.shoreZ + 0.8, y: sandY(S.shoreZ + 0.8) - 0.02, x1: -40, x2: 40, count: 6, slow: true, swim: true, spread: 0.8 },
+      { z: 2.55, x1: -H + 5, x2: H - 5, count: 2, spread: 0.2 },
+      { z: 3.2, x1: -H + 5, x2: H - 5, count: 1, spread: 0.2 },
+      { z: 12.1, x1: -H + 5, x2: H - 5, count: 2, spread: 0.3 },
+      { z: 13.0, x1: -H + 5, x2: H - 5, count: 1, spread: 0.2 },
+      { z: -6.5, y: sandY(-6.5), x1: -40, x2: 40, count: 1, slow: true, swim: true, spread: 1 },
+      { z: S.shoreZ + 0.8, y: sandY(S.shoreZ + 0.8) - 0.02, x1: -40, x2: 40, count: 2, slow: true, swim: true, spread: 0.8 },
     ],
-    sea: { x1: -35, x2: 35, z1: S.shoreZ - 6, z2: S.shoreZ - 22, shoreZ: S.shoreZ, y: L.SEA_Y, swimmers: 10, bathers: 12 },
+    sea: { x1: -35, x2: 35, z1: S.shoreZ - 6, z2: S.shoreZ - 22, shoreZ: S.shoreZ, y: L.SEA_Y, swimmers: 2, bathers: 3 },
     loungers,
   });
   city.add(crowd.group);
@@ -281,7 +280,7 @@ export function buildStreet(ctx) {
 
 // ============================================================ 3 trạm + chuyển trạm
 function codePlateTex(code) {
-  return labelTexture(`MÃ TRẠM  ${code || '—'}`, { bg: '#0f172a', fg: '#ffffff', w: 1024, h: 180, size: 92, weight: 800 });
+  return labelTexture(`MÃ TRẠM ${code || '—'}`, { bg: '#0f172a', fg: '#ffffff', w: 1024, h: 180, size: 92, weight: 800 });
 }
 
 /** Biển mã trạm gắn mặt trước (bên phải, trên màn hình) */
@@ -301,12 +300,12 @@ export function addCodePlate(stationRoot, code) {
 function labelSprite(info, active) {
   const c = document.createElement('canvas'); c.width = 640; c.height = 150;
   const g = c.getContext('2d');
-  g.fillStyle = active ? 'rgba(22,163,74,.92)' : 'rgba(15,23,42,.78)';
+  g.fillStyle = active ? '#15803d' : '#ffffff';
   g.beginPath(); g.roundRect(4, 4, 632, 142, 36); g.fill();
-  g.fillStyle = '#fff'; g.textAlign = 'center';
+  g.fillStyle = active ? '#fff' : '#14532d'; g.textAlign = 'center';
   g.font = '800 56px "Be Vietnam Pro", Arial';
-  g.fillText(`Trạm ${info.id} · ${info.code || ''}`, 320, 68);
-  g.font = '600 34px "Be Vietnam Pro", Arial'; g.fillStyle = 'rgba(255,255,255,.88)';
+  g.fillText(info.code || `Trạm ${info.id}`, 320, 68);
+  g.font = '600 34px "Be Vietnam Pro", Arial'; g.fillStyle = active ? '#fff' : '#53655a';
   g.fillText(active ? 'Đang dùng trạm này' : 'Bấm vào trạm để sang dùng', 320, 118);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false, transparent: true }));
@@ -354,7 +353,7 @@ export function setupStations(ctx, street) {
     s.clone = clone;
     st.root.traverse((o) => { if (o.isMesh && o.geometry) o.geometry.dispose(); });
     const label = labelSprite(s.info, i === active);
-    label.position.set(s.x, 3.05, 0.2);
+    label.position.set(s.x, 3.32, 0.2);
     city.add(label);
     s.label = label;
   }
@@ -372,11 +371,12 @@ export function setupStations(ctx, street) {
     });
     city.updateMatrixWorld(true);
     plate.set(slots[active].info.code);
-    document.title = `Trạm ${slots[active].info.id} · ${slots[active].info.code} – Mô phỏng 3D`;
+    document.title = `${slots[active].info.code || `Trạm ${slots[active].info.id}`} · ${window.AREA} – Demo 3D PEACE`;
     const sel = document.getElementById('station-select');
     if (sel) sel.value = String(slots[active].info.id);
   }
   place();
+  window.addEventListener('peace:lang', place);          // vẽ lại biển tên nổi
   city.matrixWorldAutoUpdate = false;     // khung phố đứng yên: không tính lại ma trận mỗi khung hình
 
   /** Trạm rảnh (không có người dùng / vật đang chạy) mới được rời đi */

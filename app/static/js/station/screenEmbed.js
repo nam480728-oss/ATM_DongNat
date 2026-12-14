@@ -14,7 +14,13 @@ export function setupScreenEmbed(ctx) {
   const { scene, camera, controls, parts } = ctx;
   const host = document.getElementById('css3d');
   const css = new CSS3DRenderer({ element: host });
-  css.setSize(window.innerWidth, window.innerHeight);
+  // 1px trong lớp này = 1 m: đặt cứng gốc biến đổi, nếu không trình duyệt zoom khác 100% làm tròn kích thước
+  // lệch 0,005px là màn hình lệch hẳn khỏi khung 3D
+  const fit = () => {
+    css.setSize(window.innerWidth, window.innerHeight);
+    host.firstElementChild.firstElementChild.style.transformOrigin = `${window.innerWidth / 2}px ${window.innerHeight / 2}px`;
+  };
+  fit();
 
   const wrap = document.createElement('div');
   wrap.className = 'screen3d';
@@ -72,6 +78,6 @@ export function setupScreenEmbed(ctx) {
     }
   });
 
-  window.addEventListener('resize', () => css.setSize(window.innerWidth, window.innerHeight));
+  window.addEventListener('resize', fit);
   return css;
 }

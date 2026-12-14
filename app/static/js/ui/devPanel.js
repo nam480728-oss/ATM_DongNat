@@ -6,71 +6,36 @@ export function mountDevPanel(ctx) {
   el.className = 'dev hidden';
   el.setAttribute('aria-label', 'Công cụ Dev');
   el.innerHTML = `
-    <div class="dev-head"><b>Công cụ Dev</b><span class="muted">phím ~ để ẩn</span></div>
-    <fieldset class="dev-det">
-      <legend>Bộ nhận diện</legend>
-      <label><input type="radio" name="dev-det" value="yolo"> Model thật (YOLO)</label>
-      <label><input type="radio" name="dev-det" value="mock"> Giả lập theo đáp án 3D (demo mượt)</label>
-      <small id="dev-det-note" class="muted"></small>
-    </fieldset>
-    <label><input type="checkbox" id="dev-overlap"> Ép lỗi “vật đè nhau” sau khi rung khay</label>
+    <div class="dev-head"><b>Công cụ thử</b><span class="muted">phím ~ để ẩn</span></div>
+    <small class="muted">Nhận diện trong bản 3D luôn là giả lập, không dùng model.</small>
+    <label><input type="checkbox" id="dev-overlap"> Ép lỗi vật đè nhau sau khi rung khay</label>
     <label>Kẹt phễu mỗi mẻ <select id="dev-jam" aria-label="Kẹt phễu mỗi mẻ"><option value="auto">1–2 vật kẹt, phễu mở dần thì lọt</option>
       <option value="off">Không kẹt</option><option value="hard">1–2 vật kẹt cứng (phải gỡ)</option></select></label>
     <label><input type="checkbox" id="dev-fx" checked> Đồ họa cao (SSAO, bloom, SMAA)</label>
     <label><input type="checkbox" id="dev-fast"> Tua nhanh hoạt ảnh ×3</label>
     <label><input type="checkbox" id="dev-autocam" checked> Tự đưa camera vào trong khi xử lý</label>
     <button id="dev-full" class="mini">Ép kho đầy</button>
-    <fieldset class="dev-sec">
+    <fieldset>
       <legend>Camera giám sát (giả lập phá phách)</legend>
-      <div class="dev-snap-row">
-        <button id="dev-kick" class="mini ghost">Đá vào trạm</button>
-        <button id="dev-pry" class="mini ghost">Cạy cửa 3 lần</button>
-        <button id="dev-cover" class="mini ghost">Che camera</button>
+      <div class="dev-row">
+        <button id="dev-kick" class="mini line">Đá vào trạm</button>
+        <button id="dev-pry" class="mini line">Cạy cửa 3 lần</button>
+        <button id="dev-cover" class="mini line">Che camera</button>
       </div>
       <small class="muted">Bỏ rác lạ 3 lần / phiên cũng tự báo. Bấm dồn dập ≥ 5 lần vào vỏ trạm = va đập.</small>
     </fieldset>
     <small id="dev-fps" class="muted"></small>
-    <div class="dev-snap-row">
+    <div class="dev-row">
       <select id="dev-cam" aria-label="Camera"><option value="tray">Camera khay</option><option value="belt">Camera băng chuyền</option><option value="security">Camera giám sát</option></select>
-      <button id="dev-snap" class="mini ghost">Xem ảnh gần nhất</button>
+      <button id="dev-snap" class="mini line">Xem ảnh gần nhất</button>
     </div>
-    <a href="/admin" target="_blank" rel="noopener" class="mini ghost link">Mở trang Admin ↗</a>
+    <a href="/admin" target="_blank" rel="noopener" class="mini line">Mở trang Admin</a>
     <div id="dev-snapview" class="snapview hidden"><canvas width="640" height="480"></canvas></div>`;
   document.body.appendChild(el);
 
   window.addEventListener('keydown', (e) => {
     if (e.key === '`' || e.key === '~') el.classList.toggle('hidden');
   });
-  // Đổi model thật <-> giả lập (lần đầu bật model thật mất vài giây để nạp)
-  const radios = [...el.querySelectorAll('input[name="dev-det"]')];
-  const note = el.querySelector('#dev-det-note');
-  let busy = false;
-  const showKind = (kind) => radios.forEach((r) => { r.checked = r.value === kind; });
-  ctx.bridge.onState((s) => {
-    if (!busy) showKind(s.detector_kind);
-    radios.forEach((r) => { r.disabled = busy || !!s.processing; });
-    note.textContent = s.processing ? 'Đổi được khi máy rảnh' : '';
-  });
-  radios.forEach((r) => r.addEventListener('change', async () => {
-    busy = true;
-    radios.forEach((x) => { x.disabled = true; });
-    note.textContent = r.value === 'yolo' ? 'Đang nạp model…' : 'Đang đổi…';
-    try {
-      const res = await fetch('/api/dev/detector', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: r.value }),
-      });
-      const j = await res.json().catch(() => ({}));
-      if (res.ok) toast(r.value === 'yolo' ? 'Đang dùng model thật (YOLO)' : 'Đang dùng giả lập theo đáp án 3D', 'info');
-      else toast(`Không đổi được: ${j.error || res.status}`, 'error');
-    } finally {
-      busy = false;
-      const s = ctx.serverState || {};
-      showKind(s.detector_kind);
-      radios.forEach((x) => { x.disabled = !!s.processing; });
-      note.textContent = '';
-    }
-  }));
-
   el.querySelector('#dev-kick').addEventListener('click', () => ctx.security?.kick());
   el.querySelector('#dev-pry').addEventListener('click', () => ctx.security?.pry(3));
   const coverBtn = el.querySelector('#dev-cover');
@@ -78,7 +43,7 @@ export function mountDevPanel(ctx) {
     const on = !ctx.security?.covered;
     ctx.security?.cover(on);
     coverBtn.textContent = on ? 'Bỏ che camera' : 'Che camera';
-    if (on) toast('Đang che camera – sau 5 giây trạm sẽ báo admin', 'info');
+    if (on) toast('Đang che camera, sau 5 giây trạm sẽ báo admin', 'info');
   });
   setInterval(() => {
     const i = ctx.renderer.info.render;
@@ -91,7 +56,7 @@ export function mountDevPanel(ctx) {
   el.querySelector('#dev-autocam').addEventListener('change', (e) => ctx.processView.setAuto(e.target.checked));
   el.querySelector('#dev-full').addEventListener('click', async () => {
     const r = await fetch('/api/dev/fill-storage', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ station: window.STATION_ID || 1 }) });
-    toast(r.ok ? 'Đã ép kho đầy – vào trang Admin để làm trống' : 'Không thực hiện được', r.ok ? 'warning' : 'error');
+    toast(r.ok ? 'Đã ép kho đầy. Vào trang Admin, mục ATM, bấm Đã đổ để làm trống' : 'Không thực hiện được', r.ok ? 'warning' : 'error');
   });
   el.querySelector('#dev-snap').addEventListener('click', () => {
     const cap = ctx.lastCapture?.[el.querySelector('#dev-cam').value];

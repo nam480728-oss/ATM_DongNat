@@ -1,9 +1,8 @@
-"""So nền khoang nạp (vật model không khoanh được) + đổi bộ nhận diện ở panel Dev."""
+"""So nền khoang nạp (vật model không khoanh được)."""
 from PIL import Image, ImageDraw
 
 from app.detection import Detection
 from app.detection.background import BackgroundCheck
-from app.station import controller as C
 
 
 def _scene(rects):
@@ -26,25 +25,3 @@ def test_background_finds_object_model_missed():
     assert unk[0].source == "background" and not unk[0].is_valid
     assert bg.unknown_objects(img, [seen, Detection("other", "other", 0.9, (395, 245, 475, 335))]) == []
     assert bg.unknown_objects(_scene([]), []) == []
-
-
-def test_switch_detector(ctx, monkeypatch):
-    ctrl = ctx["ctrl"]
-    assert ctrl.detector_kind == "mock" and ctrl.snapshot()["detector_kind"] == "mock"
-    assert ctrl.set_detector("abc")[0] is False
-
-    class FakeYolo:
-        uses_image = True
-        name = "fake"
-
-        def detect(self, frame):
-            return []
-
-    import app.detection as D
-    monkeypatch.setattr(D, "build_detector", lambda cfg: FakeYolo() if cfg["DETECTOR"] == "yolo" else None)
-    r = ctx["client"].post("/api/dev/detector", json={"kind": "yolo"})
-    assert r.status_code == 200 and ctrl.detector_kind == "yolo"
-    assert ctx["events"][-1][1]["detector_kind"] == "yolo"
-    assert ctrl.set_detector("mock") == (True, None) and ctrl.detector_kind == "mock"   # bản cũ còn trong bộ nhớ
-    ctrl.state = C.SCAN
-    assert ctrl.set_detector("yolo")[0] is False                                         # đang xử lý: không đổi

@@ -1,0 +1,49 @@
+{% extends "web/base.html" %}
+{% block title %}Demo thực tế – PEACE{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='ui/camera.css') }}">{% endblock %}
+{% block body %}camera{% endblock %}
+{% block foot %}{% endblock %}
+{% block bar %}<a class="back" href="{{ url_for('main.home') }}">{{ ic.icon('back') }}Trang chủ</a><a class="who" href="{{ url_for('user.page') }}" title="Trang người dùng"><span>{{ user.name }}</span><b id="balance" class="num" data-value="{{ user.balance }}">{{ '{:,}'.format(user.balance or 0).replace(',', '.') }}đ</b></a>{% endblock %}
+{% block main %}
+<div class="cam" data-price-bottle="{{ price_bottle }}" data-price-can="{{ price_can }}" data-port="{{ port }}">
+  <section class="stage" id="stage" aria-label="Hình camera">
+    <video id="video" playsinline muted></video>
+    <canvas id="photo" hidden></canvas>
+    <canvas id="boxes" aria-hidden="true"></canvas>
+    <div class="idle" id="idle">
+      {{ ic.icon('camera') }}
+      <p id="idle-text">Camera đang tắt</p>
+      <button class="btn btn-main" id="start">Bật camera</button>
+    </div>
+    <p class="banner" id="banner" role="status" hidden></p>
+  </section>
+
+  <div class="cam-side">
+    <h1>Demo thực tế</h1>
+    <div class="modes" role="tablist" aria-label="Chế độ">
+      <button role="tab" id="t-live" data-mode="live" aria-selected="true">Realtime</button>
+      <button role="tab" id="t-real" data-mode="real" aria-selected="false">Thực tế</button>
+    </div>
+    <aside class="side-panel" id="panel" aria-live="polite"></aside>
+    <details class="help">
+      <summary>Dùng điện thoại làm camera</summary>
+      <ol>
+        <li>Cắm điện thoại Android vào máy tính bằng cáp USB.</li>
+        <li>Android 14 trở lên, nếu máy có hỗ trợ: kéo thanh thông báo, bấm vào dòng USB, chọn <b>Webcam</b>. Máy khác: cài app DroidCam hoặc Iriun trên cả điện thoại và máy tính.</li>
+        <li>Quay lại trang này, bấm <b>Bật camera</b> rồi chọn điện thoại ở ô <b>Camera</b>.</li>
+        <li>Đặt chai, lon trên nền trống, đủ sáng, không chồng lên nhau.</li>
+      </ol>
+    </details>
+  </div>
+
+  <div class="tools">
+    <label class="pick">Camera<select id="cams" disabled><option>Chưa bật</option></select></label>
+    <button class="btn btn-main shoot" id="shoot" hidden>Chụp</button>
+    <div class="more">
+      <button class="link" id="stop" hidden>Tắt camera</button>
+      <label class="link file">Thử bằng ảnh có sẵn<input type="file" id="file" accept="image/*"></label>
+    </div>
+  </div>
+</div>
+<script type="module" src="{{ url_for('static', filename='ui/camera.js') }}"></script>
+{% endblock %}

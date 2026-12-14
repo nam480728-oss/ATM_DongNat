@@ -2,6 +2,7 @@
 import threading
 
 from app.detection import Detection
+from app.services.user_service import create_user
 from app.station import controller as C
 from app.station.sorting import belt_delay, pick_order
 
@@ -104,6 +105,41 @@ def test_door_locked_while_sorting_then_unlocked(ctx):
         t.join(5)
     assert ctrl.door_locked is False and not ctrl.snapshot()["intake_busy"]
     assert hal.bins["bottle"] == ["bottle_500"] and ctrl.snapshot()["sorter"]["state"] == "idle"
+
+
+def test_next_person_signs_in_then_waits_for_the_door(ctx):
+    """Máy còn xử lý rác của lượt trước: người sau nhập số được ngay, cửa khóa và tự mở khi xong."""
+    ctrl, hal = ctx["ctrl"], ctx["hal"]
+    login(ctx)
+    gate, threads, orig = threading.Event(), [], hal.gripper_push
+
+    def slow_push(bbox):
+        gate.wait(5)
+        return orig(bbox)
+
+    def spawn(fn):
+        t = threading.Thread(target=fn, daemon=True)
+        threads.append(t)
+        t.start()
+
+    hal.gripper_push, ctrl._spawn = slow_push, spawn
+    put(ctx, "bottle_500", "can_tall")
+    for t in list(threads):
+        t.join(0.3)
+    assert ctrl.state == C.RESULT and ctrl.payout("charity")["ok"]      # có tiền và chọn xong khi máy còn chạy
+    ctrl.logout()
+    with ctx["app"].app_context():
+        uid = create_user("0905550009", "Người sau").id
+    ctx["events"].clear()
+    assert ctrl.select_user(uid) and ctrl.state == C.READY
+    assert ctrl.door_locked and ctrl.snapshot()["intake_busy"]
+    assert "Chờ chút, máy đang xử lý rác" in [d["text"] for e, d in ctx["events"] if e == "screen:message"][-1]
+    gate.set()
+    for t in list(threads):
+        t.join(5)
+    assert ctrl.state == C.READY and ctrl.door_locked is False
+    assert [d["code"] for e, d in ctx["events"] if e == "screen:message"][-1] == "ready"
+    assert sorted(hal.bins["bottle"] + hal.bins["can"]) == ["bottle_500", "can_tall"]
 
 
 def test_sorter_error_reported(ctx):

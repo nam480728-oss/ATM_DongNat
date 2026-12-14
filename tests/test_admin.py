@@ -5,7 +5,7 @@ from app.models import Payout, Setting, Station, Transaction, User, db
 from app.services.user_service import create_user
 from app.station import controller as C
 
-from .test_controller import put
+from .test_controller import otp, put
 
 
 def login(c, pw="admin123"):
@@ -29,30 +29,37 @@ def test_admin_requires_login(ctx):
 
 def test_overview_transactions_and_empty_storage(ctx):
     c = ctx["client"]
-    uid = new_user(ctx)
     ctrl = ctx["ctrl"]
-    ctrl.select_user(uid)
+    assert ctrl.login_guest("0911000111")["ok"]            # chuyển vào STK ở trạm chỉ dành cho khách vãng lai
     put(ctx, "bottle_500", "can_tall")
     assert ctrl.continue_session() is False  # phải chọn cách nhận trước
+    otp(ctx)
     ctrl.payout("transfer", bank="ACB", account="99887766")
-    assert ctrl.continue_session()
+    ctrl.logout()
+    uid = new_user(ctx)
+    ctrl.select_user(uid)
     put(ctx, "bottle_500", "foam_box")
 
     login(c)
     s = c.get("/api/admin/overview").get_json()
-    assert (s["bottles"], s["cans"], s["transfer"], s["rejected_count"]) == (1, 1, 500, 1)
-    assert c.get("/api/admin/overview?station=2").get_json()["bottles"] == 0
+    assert (s["today"]["bottles"], s["today"]["cans"], s["today"]["paid"]["transfer"]) == (1, 1, 500)
+    assert s["today"]["guest"] == {"bottles": 1, "cans": 1, "amount": 500, "count": 1} and s["total"]["amount"] == 500
+    assert len(s["days"]) == 14 and s["days"][-1]["items"] == 2 and s["days"][-1]["amount"] == 500
+    assert c.get("/api/admin/overview?station=2").get_json()["today"]["bottles"] == 0
     st = c.get("/api/admin/stations").get_json()[0]
     assert st["storage_count"] == 2 and st["bins"] == {"bottle": 1, "can": 1, "other": 0}
+    assert st["today"] == {"bottles": 1, "cans": 1, "amount": 500} and st["level"] == "ok"
     assert st["online"] and st["user"] == "Lan (0911000111)"
 
-    txs = c.get("/api/admin/transactions").get_json()
+    txs = c.get("/api/admin/transactions").get_json()["items"]
     assert [t["status"] for t in txs] == ["rejected", "accepted"] and txs[0]["station_id"] == 1
     assert txs[0]["rejected"][0]["label_vi"] == "Hộp xốp"
-    assert c.get(f"/api/admin/transactions?status=accepted&user_id={uid}").get_json()[0]["amount"] == 500
+    assert c.get("/api/admin/transactions?status=accepted&who=guest").get_json()["items"][0]["amount"] == 500
+    assert [t["status"] for t in c.get(f"/api/admin/transactions?user_id={uid}").get_json()["items"]] == ["rejected"]
     assert c.get("/api/admin/transactions?date_from=xx").status_code == 400
-    po = c.get("/api/admin/payouts").get_json()[0]
-    assert (po["method"], po["bank"], po["account"], po["phone"]) == ("transfer", "ACB", "****7766", "0911000111")
+    po = c.get("/api/admin/money").get_json()["items"][0]
+    assert (po["kind"], po["note"], po["amount"], po["phone"]) == ("transfer", "ACB ****7766", -500, "0911000111")
+    assert (po["user"], po["is_guest"], po["phone_verified"]) == ("Khách vãng lai", True, True)
 
     assert c.post("/api/admin/stations/1/empty-storage").get_json()["ok"]
     with ctx["app"].app_context():
@@ -96,23 +103,24 @@ def test_users_search_edit_lock_delete(ctx):
     assert c.post("/api/admin/users", json={"phone": "0912345678", "name": "B"}).status_code == 400
     assert c.post("/api/admin/users", json={"phone": "12345", "name": "B"}).status_code == 400
     new_user(ctx, "0987000222", "Lê Thị Hoa")
-    assert [u["name"] for u in c.get("/api/admin/users?q=345").get_json()] == ["Nguyễn Văn An"]
-    assert [u["name"] for u in c.get("/api/admin/users?q=hoa").get_json()] == ["Lê Thị Hoa"]
+    assert [u["name"] for u in c.get("/api/admin/users?q=345").get_json()["items"]] == ["Nguyễn Văn An"]
+    assert [u["name"] for u in c.get("/api/admin/users?q=hoa").get_json()["items"]] == ["Lê Thị Hoa"]
     assert c.patch(f"/api/admin/users/{uid}", json={"phone": "0987000222"}).status_code == 400   # trùng
     assert c.patch(f"/api/admin/users/{uid}", json={"name": "Nguyễn Văn Bình"}).get_json()["name"] == "Nguyễn Văn Bình"
 
     ctx["ctrl"].select_user(uid)
-    assert c.delete(f"/api/admin/users/{uid}").status_code == 409            # đang dùng trạm
-    assert c.patch(f"/api/admin/users/{uid}", json={"is_active": False}).status_code == 409
+    phone = {"phone": "0912 345 678"}
+    assert c.delete(f"/api/admin/users/{uid}", json=phone).status_code == 409            # đang dùng trạm
     put(ctx, "bottle_500")
     ctx["ctrl"].logout()                                                     # tiền giữ vào số dư
     detail = c.get(f"/api/admin/users/{uid}").get_json()
     assert detail["balance"] == 200 and detail["by_station"][0]["bottles"] == 1
-    assert c.delete(f"/api/admin/users/{uid}").status_code == 409            # còn số dư
+    assert c.delete(f"/api/admin/users/{uid}", json={"phone": "0912345679"}).status_code == 400      # gõ lại sai SĐT
+    assert c.delete(f"/api/admin/users/{uid}", json=phone).status_code == 409            # còn số dư
     with ctx["app"].app_context():
         db.session.get(User, uid).balance = 0
         db.session.commit()
-    assert c.delete(f"/api/admin/users/{uid}").status_code == 200
+    assert c.delete(f"/api/admin/users/{uid}", json=phone).status_code == 200
     with ctx["app"].app_context():
         assert db.session.get(User, uid) is None
         assert Transaction.query.one().user_id is None                      # giao dịch giữ lại, ẩn danh

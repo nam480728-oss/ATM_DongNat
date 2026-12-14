@@ -1,0 +1,56 @@
+{% extends "web/base.html" %}
+{% block title %}Đăng nhập – PEACE{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='ui/auth.css') }}">{% endblock %}
+{% block body %}split{% endblock %}
+{% block foot %}{% endblock %}
+{% block bar %}<a class="back" href="{{ url_for('main.home') }}">{{ ic.icon('back') }}Trang chủ</a>{% endblock %}
+{% block main %}
+<div class="door-side">{{ ic.photo('cho-dang-nhap', 1100, 1375, lazy=false) }}
+  <ul><li>{{ ic.pic('wallet') }}Số dư giữ nguyên giữa các trạm</li><li>{{ ic.pic('ticket') }}Thẻ voucher mua hàng bằng mã QR</li><li>{{ ic.pic('heart') }}Góp từ thiện từ số dư</li></ul></div>
+<div class="auth" data-next="{{ next_url }}" data-demo="{{ demo_otp }}">
+  <section data-view="login">
+    <h1>Đăng nhập</h1>
+    <p class="muted lead">Xem số dư, rút tiền và dùng thẻ voucher.</p>
+    <form class="form" id="f-login" novalidate>
+      <label>Số điện thoại<input name="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="15" required></label>
+      <label>Mật khẩu<input name="password" type="password" autocomplete="current-password" required></label>
+      <p class="err" role="alert" hidden></p>
+      <button class="btn btn-main">Đăng nhập</button>
+    </form>
+    <div class="switch"><button class="link" data-go="reset">Quên mật khẩu</button><span>Chưa có tài khoản? <button class="link" data-go="signup">Đăng ký</button></span></div>
+  </section>
+
+  <section data-view="signup" hidden>
+    <h1>Đăng ký</h1>
+    <p class="muted lead">Đã từng dùng trạm bằng số điện thoại? Nhập đúng số đó, số dư và lịch sử được giữ nguyên.</p>
+    <form class="form" id="f-signup" novalidate>
+      <label>Họ và tên<input name="name" autocomplete="name" maxlength="100" required></label>
+      <label>Số điện thoại<input name="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="15" required></label>
+      <label>Mật khẩu<input name="password" type="password" autocomplete="new-password" required><small>Ít nhất 6 ký tự</small></label>
+      <label>Nhập lại mật khẩu<input name="password2" type="password" autocomplete="new-password" required></label>
+      <p class="err" role="alert" hidden></p>
+      <button class="btn btn-main">Tiếp tục</button>
+    </form>
+    <div class="switch"><span>Đã có tài khoản? <button class="link" data-go="login">Đăng nhập</button></span></div>
+  </section>
+
+  <section data-view="reset" hidden>
+    <h1>Quên mật khẩu</h1>
+    <p class="muted lead">Nhập số điện thoại và mật khẩu mới, sau đó xác nhận bằng mã OTP.</p>
+    <form class="form" id="f-reset" novalidate>
+      <label>Số điện thoại<input name="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="15" required></label>
+      <label>Mật khẩu mới<input name="password" type="password" autocomplete="new-password" required><small>Ít nhất 6 ký tự</small></label>
+      <label>Nhập lại mật khẩu mới<input name="password2" type="password" autocomplete="new-password" required></label>
+      <p class="err" role="alert" hidden></p>
+      <button class="btn btn-main">Tiếp tục</button>
+    </form>
+    <div class="switch"><button class="link" data-go="login">Quay lại đăng nhập</button></div>
+  </section>
+
+  <section data-view="otp" hidden>
+    <h1>Nhập mã OTP</h1>
+    <div id="otp"></div>
+  </section>
+</div>
+<script type="module" src="{{ url_for('static', filename='ui/auth.js') }}"></script>
+{% endblock %}

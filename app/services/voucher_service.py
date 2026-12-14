@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from app.models import Merchant, Voucher, db
+from app.models import Merchant, Order, Voucher, db
 from app.services import settings_service as settings
 
 # Bỏ ký tự dễ nhầm (0/O, 1/I/L) – người bán có thể gõ tay mã in dưới QR
@@ -32,10 +32,11 @@ def normalize_code(code: str) -> str:
     return f"DN-{raw[:4]}-{raw[4:8]}" if len(raw) == 8 else str(code or "").strip().upper()
 
 
-def create_voucher(user_id: int | None, station_id: int, amount: int) -> Voucher:
+def create_voucher(user_id: int | None, station_id: int, amount: int, guest_phone: str | None = None) -> Voucher:
     """Tạo voucher (chưa commit – gọi trong cùng giao dịch ghi payout)."""
     days = settings.get_int("voucher_days")
     v = Voucher(code=new_code(), user_id=user_id, station_id=station_id, amount=int(amount),
+                guest_phone=guest_phone,
                 status="active", created_at=datetime.now(), expires_at=datetime.now() + timedelta(days=days))
     db.session.add(v)
     db.session.flush()
@@ -52,7 +53,7 @@ def voucher_to_dict(v: Voucher, qr: bool = False, base_url: str = "") -> dict:
     iso = lambda d: d.isoformat(" ", "minutes") if d else None   # noqa: E731
     d = {
         "id": v.id, "code": v.code, "amount": int(v.amount), "status": effective_status(v),
-        "station_id": v.station_id, "user_id": v.user_id,
+        "station_id": v.station_id, "user_id": v.user_id, "guest_phone": v.guest_phone,
         "created_at": iso(v.created_at), "expires_at": iso(v.expires_at), "used_at": iso(v.used_at),
         "merchant": v.merchant.name if v.merchant else None,
     }
@@ -83,7 +84,8 @@ def find_voucher(code: str) -> Voucher | None:
 
 
 def redeem(code: str, merchant: Merchant, commit: bool = True) -> Voucher:
-    v = find_voucher(code)
+    # khóa dòng voucher: 2 quầy quét cùng lúc thì chỉ 1 quầy dùng được
+    v = Voucher.query.filter_by(code=normalize_code(code)).populate_existing().with_for_update().first()
     if v is None:
         raise VoucherError("Không tìm thấy voucher")
     st = effective_status(v)
@@ -138,7 +140,8 @@ def check_merchant(code: str, pin: str) -> Merchant | None:
 
 
 def merchant_to_dict(m: Merchant) -> dict:
-    used = Voucher.query.filter_by(merchant_id=m.id)
+    used = [v.amount for v in Voucher.query.filter_by(merchant_id=m.id)]
+    used += [o.card_amount for o in Order.query.filter(Order.merchant_id == m.id, Order.card_amount > 0)]
     return {"id": m.id, "code": m.code, "name": m.name, "kind": m.kind, "kind_vi": MERCHANT_KINDS.get(m.kind, m.kind),
             "address": m.address, "is_active": bool(m.is_active), "is_demo": bool(m.is_demo),
-            "redeemed": used.count(), "redeemed_amount": int(sum(v.amount for v in used))}
+            "redeemed": len(used), "redeemed_amount": int(sum(used))}

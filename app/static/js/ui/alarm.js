@@ -1,6 +1,7 @@
 // Cảnh báo rác lạ ở khoang nạp: loa hú (Web Audio) + đèn xoay đỏ trên nóc + viền đỏ quanh cửa nhấp nháy
 // + khung đỏ quanh đúng vật lạ trong khoang + băng rôn đỏ trên trang mô phỏng.
 import * as THREE from 'three';
+import { icon } from './icons.js';
 
 const ALARM_SECONDS = 5;   // trùng app/config.py ALARM_SECONDS
 
@@ -15,16 +16,17 @@ export function setupAlarm(ctx, bridge) {
   el.className = 'alarm-banner';
   el.setAttribute('role', 'alert');
   el.hidden = true;
-  el.innerHTML = `<span class="ab-ic">⚠</span>
-    <div><b>CÓ RÁC KHÔNG PHẢI CHAI / LON!</b><small>Cửa đã bung hé – mở cửa, rút khay, lấy vật khoanh đỏ ra (bỏ vào thùng rác mini 2 bên), đẩy khay vào rồi đóng cửa để quét lại</small></div>
-    <button type="button" class="ab-mute" aria-label="Tắt tiếng loa">🔊</button>`;
+  el.innerHTML = `${icon('warn')}
+    <div><b>Có vật không phải chai, lon</b><small>Cửa đã hé. Mở cửa, rút khay, lấy vật khoanh đỏ bỏ vào thùng mini hai bên, đẩy khay vào rồi đóng cửa để quét lại.</small></div>
+    <button type="button" class="ab-mute" aria-label="Tắt tiếng loa" aria-pressed="false">${icon('sound')}</button>`;
   document.body.appendChild(el);
   const vignette = document.createElement('div');
   vignette.className = 'alarm-vignette';
   document.body.appendChild(vignette);
   el.querySelector('.ab-mute').addEventListener('click', () => {
     st.muted = !st.muted;
-    el.querySelector('.ab-mute').textContent = st.muted ? '🔇' : '🔊';
+    el.querySelector('.ab-mute').innerHTML = icon(st.muted ? 'mute' : 'sound');
+    el.querySelector('.ab-mute').setAttribute('aria-pressed', String(st.muted));
     if (st.muted) stopSiren();
   });
 

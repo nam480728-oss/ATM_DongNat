@@ -37,8 +37,11 @@ export function setupPostFx(renderer, scene, camera, container) {
   gtao.output = GTAOPass.OUTPUT.Default;
   gtao.updateGtaoMaterial({ radius: 0.12, distanceExponent: 1.5, thickness: 1, scale: 1, samples: 12 });
   gtao.blendIntensity = 0.85;
+  // bảng tên trạm (Sprite) không phải vật thể: không tính bóng tiếp xúc, nếu không sẽ có vệt đen đè lên chữ
+  const hide = gtao.overrideVisibility.bind(gtao);
+  gtao.overrideVisibility = () => { hide(); scene.traverse((o) => { if (o.isSprite) o.visible = false; }); };
   composer.addPass(gtao);
-  const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.28, 0.45, 0.92);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.08, 0.4, 0.95);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   const smaa = new SMAAPass(w * renderer.getPixelRatio(), h * renderer.getPixelRatio());

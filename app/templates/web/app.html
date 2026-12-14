@@ -1,0 +1,17 @@
+{# Khung trang có menu bên trái (người dùng, Admin): menu xanh đậm cao hết màn hình, nội dung rộng hết phần còn lại #}
+{% extends "web/base.html" %}
+{% block frame %}
+<div class="shell">
+  <aside class="rail">
+    <a class="mark" href="{{ url_for('main.home') }}">{{ ic.mark() }}PEACE</a>
+    {% block nav %}{% endblock %}
+    <svg class="rail-sea" aria-hidden="true" preserveAspectRatio="none"><use href="{{ url_for('static', filename='ui/img/pics.svg') }}#wave"/></svg>
+  </aside>
+  <div class="col">
+    <header class="top">{% block bar %}{% endblock %}<span data-lang-pick></span></header>
+    <main id="main">{% block main %}{% endblock %}</main>
+    <footer class="foot-s">Bản demo: tiền và voucher trong hệ thống là mô phỏng.</footer>
+  </div>
+</div>
+{% block extra %}{% endblock %}
+{% endblock %}

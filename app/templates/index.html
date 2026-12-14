@@ -1,13 +1,15 @@
-<!doctype html>
+{% import "web/_icons.html" as ic %}<!doctype html>
 <html lang="vi">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ station.name }} – Mô phỏng 3D</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <meta name="theme-color" content="#15803d">
+  <title>{{ area.name }} – Demo 3D PEACE</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='ui/img/icon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='ui/fonts.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/sim.css') }}">
+  <script src="{{ url_for('static', filename='i18n/en.js') }}"></script>
+  <script src="{{ url_for('static', filename='i18n/i18n.js') }}"></script>
   <script type="importmap">
   {
     "imports": {
@@ -22,34 +24,32 @@
 <body>
   <script>
     window.STATION_ID = {{ station.id }};
+    window.AREA = {{ area.name | tojson }};
     window.STREET = {{ street | tojson }};          // 3 trạm thẳng hàng trên vỉa hè (trái -> phải)
     window.DEMO_SHOP = {{ demo_shop | tojson }};     // cửa hàng demo đối diện (quầy thu ngân nhận voucher)
+    window.DEV_TOOLS = {{ dev | tojson }};
   </script>
   <div id="scene"></div>
   <div id="css3d"></div>
 
   <header class="topbar">
-    <div class="brand">
-      <span class="logo">♻</span>
-      <div>
-        <h1>PEACE</h1>
-        <p>Mô phỏng trạm đổi nhựa &amp; kim loại</p>
-      </div>
-    </div>
-    <label class="station-pick" title="Mỗi trạm là một máy riêng, dùng chung tài khoản (số điện thoại)">
-      <span>Trạm</span>
+    <a class="mark" href="{{ url_for('main.home') }}" title="Về trang chủ">{{ ic.mark() }}<span>PEACE</span></a>
+    <div class="area"><h1>{{ area.name }}</h1><a href="{{ url_for('main.areas') }}">Đổi khu</a></div>
+    <label class="pick-box" title="Mỗi trạm là một máy riêng, dùng chung tài khoản"><span>Trạm</span>
       <select id="station-select" aria-label="Chọn trạm">
-        {% for s in stations %}<option value="{{ s.id }}" {% if s.id == station.id %}selected{% endif %}>{{ s.code or s.id }} · {{ s.name }}</option>{% endfor %}
+        {% for s in stations %}<option value="{{ s.id }}" {% if s.id == station.id %}selected{% endif %}>{{ s.code or s.id }}</option>{% endfor %}
       </select>
     </label>
-    <div class="hint">Kéo chuột để xoay · Cuộn để zoom · Chuột phải để dịch</div>
+    <div id="tools" class="tools"></div>
+    <button type="button" id="tour-btn" class="tour-btn">Xem tự động</button>
+    <span data-lang-pick></span>
   </header>
 
   <aside id="hand" class="hand" aria-label="Rác trong tay bạn"></aside>
 
   <nav id="views" class="views" aria-label="Góc nhìn"></nav>
 
-  <div id="loading" class="loading">Đang dựng mô hình 3D…</div>
+  <div id="loading" class="loading"><div>{{ ic.mark() }}<p>Đang dựng cảnh {{ area.name }}</p></div></div>
 
   <script>
     // Trạm trên khung phố: camera bay sang (không tải lại trang); trạm khác: mở trang của trạm đó

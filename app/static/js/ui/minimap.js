@@ -3,19 +3,20 @@
 // Bấm vào bản đồ: cắm cờ đích đến (hiện cột sáng trong cảnh 3D + khoảng cách). Bấm nút +/− để đổi tỉ lệ.
 import * as THREE from 'three';
 import { L } from '../city/street.js';
+import { icon } from './icons.js';
 
 export function setupMinimap(ctx) {
   const wrap = document.createElement('div');
   wrap.className = 'minimap';
-  wrap.innerHTML = `<canvas width="220" height="220" aria-label="Bản đồ nhỏ"></canvas>
-    <div class="mm-tools"><button type="button" data-z="1" aria-label="Phóng to">+</button><button type="button" data-z="-1" aria-label="Thu nhỏ">−</button></div>
+  wrap.innerHTML = `<canvas width="388" height="360" aria-label="Bản đồ nhỏ"></canvas>
+    <div class="mm-tools"><button type="button" data-z="1" aria-label="Phóng to">${icon('plus')}</button><button type="button" data-z="-1" aria-label="Thu nhỏ">${icon('minus')}</button></div>
     <div class="mm-info"></div>`;
   document.body.appendChild(wrap);
   const cv = wrap.querySelector('canvas');
   const g = cv.getContext('2d');
   const info = wrap.querySelector('.mm-info');
   const W = cv.width, H = cv.height;
-  let scale = 4.5;                 // px / m
+  let scale = 8;                   // px / m
   let goal = null;
 
   // cột sáng đánh dấu đích (trong khung phố)
@@ -49,20 +50,20 @@ export function setupMinimap(ctx) {
     g.beginPath(); g.moveTo(0, sz((L.ROAD.z1 + L.ROAD.z2) / 2)); g.lineTo(W, sz((L.ROAD.z1 + L.ROAD.z2) / 2)); g.stroke(); g.setLineDash([]);
     // cửa hàng
     const S = L.SHOP;
-    rect(S.x - S.w / 2, S.z, S.x + S.w / 2, S.z + S.d, '#0284c7');
-    g.fillStyle = '#fff'; g.font = 'bold 10px sans-serif'; g.textAlign = 'center';
-    g.fillText('PEACE Mart', sx(S.x), sz(S.z + S.d / 2) + 3);
+    rect(S.x - S.w / 2, S.z, S.x + S.w / 2, S.z + S.d, '#0369a1');
+    g.fillStyle = '#fff'; g.font = '700 18px "Be Vietnam Pro", sans-serif'; g.textAlign = 'center';
+    g.fillText('PEACE Mart', sx(S.x), sz(S.z + S.d / 2) + 6);
     // trạm
     ctx.stations.slots.forEach((s, i) => {
       const act = i === ctx.stations.active;
       rect(s.x - 0.8, -0.7, s.x + 0.8, 0.7, act ? '#16a34a' : '#166534');
       if (act) { g.strokeStyle = '#bbf7d0'; g.lineWidth = 2; g.strokeRect(sx(s.x - 0.8) - 2, sz(-0.7) - 2, 1.6 * scale + 4, 1.4 * scale + 4); }
-      g.fillStyle = '#0f172a'; g.font = 'bold 10px sans-serif';
+      g.fillStyle = '#14231a'; g.font = '700 19px "Be Vietnam Pro", sans-serif';
       g.fillText(String(s.info.code || s.info.id).slice(-3), sx(s.x), sz(-1.3));   // 001 / 002 / 003
     });
     // rác trên đường
     g.fillStyle = '#facc15';
-    for (const it of ctx.litter?.items || []) { g.beginPath(); g.arc(sx(it.userData.sx), sz(it.userData.sz), 2.2, 0, 7); g.fill(); }
+    for (const it of ctx.litter?.items || []) { g.beginPath(); g.arc(sx(it.userData.sx), sz(it.userData.sz), 4, 0, 7); g.fill(); }
     // xe
     for (const v of ctx.traffic?.vehicles || []) {
       g.fillStyle = v.kind === 'car' ? '#e2e8f0' : '#f97316';
@@ -70,10 +71,10 @@ export function setupMinimap(ctx) {
     }
     // người có việc (bỏ rác / qua đường)
     g.fillStyle = '#f472b6';
-    for (const a of ctx.npcs?.actors || []) { g.beginPath(); g.arc(sx(a.x), sz(a.z), 2.4, 0, 7); g.fill(); }
+    for (const a of ctx.npcs?.actors || []) { g.beginPath(); g.arc(sx(a.x), sz(a.z), 5, 0, 7); g.fill(); }
     // cờ đích
     if (goal) {
-      g.fillStyle = '#22c55e'; g.beginPath(); g.arc(sx(goal.x), sz(goal.z), 4, 0, 7); g.fill();
+      g.fillStyle = '#22c55e'; g.beginPath(); g.arc(sx(goal.x), sz(goal.z), 8, 0, 7); g.fill();
       g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke();
     }
     // tầm nhìn camera
@@ -81,18 +82,18 @@ export function setupMinimap(ctx) {
     const camYaw = Math.atan2(cam.x, cam.z);
     g.fillStyle = 'rgba(255,255,255,.18)';
     g.beginPath(); g.moveTo(W / 2, H / 2);
-    g.arc(W / 2, H / 2, 46, Math.PI / 2 - camYaw - 0.45, Math.PI / 2 - camYaw + 0.45); g.closePath(); g.fill();
+    g.arc(W / 2, H / 2, 84, Math.PI / 2 - camYaw - 0.45, Math.PI / 2 - camYaw + 0.45); g.closePath(); g.fill();
     // nhân vật: mũi tên
     if (ctx.player) {
       g.save(); g.translate(W / 2, H / 2); g.rotate(-c.yaw + Math.PI);
       g.fillStyle = '#ffffff'; g.strokeStyle = '#16a34a'; g.lineWidth = 2;
-      g.beginPath(); g.moveTo(0, -8); g.lineTo(6, 6); g.lineTo(0, 3); g.lineTo(-6, 6); g.closePath(); g.fill(); g.stroke();
+      g.beginPath(); g.moveTo(0, -15); g.lineTo(11, 11); g.lineTo(0, 6); g.lineTo(-11, 11); g.closePath(); g.fill(); g.stroke();
       g.restore();
     }
     // bắc / ghi chú hướng
-    g.fillStyle = 'rgba(15,23,42,.6)'; g.font = '10px sans-serif'; g.textAlign = 'left';
-    g.fillText('▲ biển', 6, 14); g.fillText('▼ cửa hàng', 6, H - 6);
-    info.textContent = goal ? `Đích: ${Math.round(Math.hypot(goal.x - c.x, goal.z - c.z))} m` : 'Bấm bản đồ để cắm cờ đích';
+    g.fillStyle = '#14231a'; g.font = '600 21px "Be Vietnam Pro", sans-serif'; g.textAlign = 'left';
+    g.fillText('Biển', 12, 28);
+    info.textContent = goal ? `Đích: ${Math.round(Math.hypot(goal.x - c.x, goal.z - c.z))} m` : 'Bấm để cắm cờ đích';
   }
 
   cv.addEventListener('click', (e) => {
@@ -102,13 +103,13 @@ export function setupMinimap(ctx) {
     const z = c.z + ((e.clientY - r.top) * (H / r.height) - H / 2) / scale;
     if (goal && Math.hypot(goal.x - x, goal.z - z) < 2) { goal = null; beacon.visible = false; return; }   // bấm lại: bỏ cờ
     goal = { x, z };
-    beacon.position.set(x, 2.5, z);
+    beacon.position.set(x, 2.8, z);
     beacon.visible = true;
     beacon.updateMatrixWorld(true);
   });
   wrap.querySelector('.mm-tools').addEventListener('click', (e) => {
     const b = e.target.closest('[data-z]');
-    if (b) scale = THREE.MathUtils.clamp(scale * (b.dataset.z === '1' ? 1.4 : 1 / 1.4), 1.2, 9);
+    if (b) scale = THREE.MathUtils.clamp(scale * (b.dataset.z === '1' ? 1.4 : 1 / 1.4), 2.2, 16);
   });
 
   let acc = 0;

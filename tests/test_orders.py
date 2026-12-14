@@ -64,7 +64,7 @@ def test_admin_products_and_orders(ctx):
     assert all(p["name"] != "Bắp nướng" for p in c.get("/api/store/PEACEMART/products").get_json()["products"])
     c.post("/api/shop/demo-login")
     c.post("/api/shop/checkout", json={"items": [{"product_id": ids[0]}]})
-    rows = c.get("/api/admin/orders").get_json()
+    rows = c.get("/api/admin/orders").get_json()["items"]
     assert rows[0]["merchant"] == "PEACE Mart" and rows[0]["total"] == 5000
     with ctx["app"].app_context():
         assert Merchant.query.count() == 1

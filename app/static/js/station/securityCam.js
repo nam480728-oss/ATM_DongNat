@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { D } from './dims.js';
 import { makePerson } from '../city/people.js';
+import { labelTexture } from './textures.js';
 import { toast } from '../ui/toast.js';
 
 export const PERSON_LAYER = 2;
@@ -34,12 +35,7 @@ export function setupSecurityCam(ctx, bridge) {
   const rec = new THREE.Mesh(new THREE.SphereGeometry(0.004, 8, 6), recMat);
   rec.position.set(0.038, 0.012, 0.036);
   housing.add(rec);
-  const c = document.createElement('canvas'); c.width = 512; c.height = 96;
-  const g = c.getContext('2d');
-  g.fillStyle = '#fde047'; g.fillRect(0, 0, 512, 96);
-  g.fillStyle = '#111'; g.font = '800 40px "Be Vietnam Pro", Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText('● KHU VỰC CÓ CAMERA', 256, 50);
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const tex = labelTexture('KHU VỰC CÓ CAMERA', { bg: '#fde047', fg: '#111111', w: 512, h: 96, size: 40, weight: 800 });
   const sticker = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.028), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 }));
   sticker.position.set(0, -0.04, 0.001);
   housing.add(sticker);

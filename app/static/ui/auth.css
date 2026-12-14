@@ -1,0 +1,20 @@
+/* Đăng nhập, đăng ký, trang báo lỗi: ảnh chiếm nửa trái màn hình, biểu mẫu nửa phải */
+.split { min-height: 100vh; display: flex; flex-direction: column; }
+.split > main { flex: 1; display: grid; grid-template-columns: 1.1fr 1fr; }
+.door-side { position: relative; min-height: 100%; background: var(--sea-bg); overflow: hidden; }
+.door-side > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 60% 42%; }
+.door-side.low > img { object-position: 50% 60%; }
+.door-side ul { position: absolute; inset: auto 0 0; display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; padding: 0; list-style: none; }
+.door-side li { display: flex; align-items: center; gap: 14px; padding: 18px clamp(14px, 1.6vw, 30px); font-weight: 600; line-height: 1.35; color: var(--pine); background: var(--green-bg); }
+.door-side li:nth-child(2) { background: var(--sea-bg); } .door-side li:nth-child(3) { background: var(--coral-bg); }
+.door-side .pic { width: 44px; height: 44px; }
+.auth { width: min(520px, 100%); margin: auto; padding: 32px 24px 72px; }
+.auth h1 { font-size: clamp(32px, 2.8vw, 46px); font-weight: 800; letter-spacing: -.025em; }
+.auth .form { max-width: none; } .auth .btn-main { min-height: 56px; font-size: 17px; }
+@media (max-width: 899px) {
+  .split > main { display: block; }
+  .door-side { min-height: 0; height: 168px; }
+  .door-side ul { display: none; }
+  .door-side > img { object-position: 50% 48%; }
+  .auth { padding: 26px var(--pad) 48px; }
+}

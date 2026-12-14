@@ -36,6 +36,7 @@ import { setupRear } from './station/rearMechanics.js';
 import { setupSmoothZoom } from './ui/smoothZoom.js';
 import { setupAlarm } from './ui/alarm.js';
 import { mountSorterHud } from './ui/sorterHud.js';
+import { setupTour } from './ui/tour.js';
 import { setupPhysics } from './sim/physics.js';
 import { loadHdri, setupPostFx } from './postfx.js';
 
@@ -110,6 +111,7 @@ async function init() {
 
   mountViewButtons(document.getElementById('views'), camera, controls, ctx);
 
+  ctx.afterLoad = []; // việc phụ làm sau khi cảnh đã hiện (ảnh nhỏ của rác)
   ctx.onFrame = []; // các module khác đăng ký hàm chạy mỗi frame
   const bridge = createBridge(ctx);
   ctx.bridge = bridge;
@@ -140,7 +142,7 @@ async function init() {
   setupInteriorCull(ctx);
   mountCutawayButton(document.getElementById('views'), ctx);
   setupProcessView(ctx, bridge);
-  mountDevPanel(ctx);
+  if (window.DEV_TOOLS) mountDevPanel(ctx);
   ctx.smoothZoom = setupSmoothZoom(ctx);
   setupAlarm(ctx, bridge);
   mountSorterHud(ctx);
@@ -172,6 +174,7 @@ async function init() {
   ctx.quality = setupQuality(ctx);
   setupPlayer(ctx);          // nhân vật: WASD, camera sau lưng / trên cao (V), xem tự do (F)
   setupMinimap(ctx);
+  setupTour(ctx, bridge);
 
   // khung phố: sóng biển + người
   ctx.onFrame.push((dt, t) => {
@@ -189,11 +192,18 @@ async function init() {
   });
 
   document.getElementById('loading').classList.add('hidden');
+  if (new URLSearchParams(location.search).has('xem')) {
+    history.replaceState(null, '', `?station=${window.STATION_ID}`);
+    const end = performance.now() + 8000;         // chờ máy chủ báo trạng thái trạm rồi mới chạy
+    const go = () => (ctx.stations.idle() || performance.now() > end ? ctx.tour.start() : setTimeout(go, 100));
+    setTimeout(go, 600);
+  }
+  setTimeout(() => ctx.afterLoad.forEach((fn) => fn()), 800);
 }
 
 init().catch((e) => {
   console.error(e);
   const el = document.getElementById('loading');
-  el.textContent = 'Lỗi khởi tạo 3D: ' + e.message;
+  el.textContent = 'Không dựng được cảnh 3D. Trình duyệt cần bật WebGL. Chi tiết: ' + e.message;
   el.classList.add('error');
 });
