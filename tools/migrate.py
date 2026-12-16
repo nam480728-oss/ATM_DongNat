@@ -338,6 +338,23 @@ def migrate_006(conn) -> list[str]:
     return done
 
 
+def migrate_007(conn) -> list[str]:
+    """Mỗi trạm thuộc một khu Demo 3D (cột area) + 12 trạm mẫu cho 4 khu mới (3 trạm mỗi khu)."""
+    from app.areas import sample_stations
+    done = add_columns(conn, "station", {"area": "VARCHAR(20) NOT NULL DEFAULT 'my-khe' AFTER lng"})
+    for sid, code, name, addr, ward, lat, lng, area in sample_stations():
+        if area == "my-khe":
+            continue
+        if conn.execute(text("SELECT COUNT(*) FROM station WHERE id = :id OR code = :c"), {"id": sid, "c": code}).scalar():
+            continue
+        conn.execute(text(
+            "INSERT INTO station (id, code, name, address, ward, province, lat, lng, area, storage_capacity) "
+            "VALUES (:id, :c, :n, :a, :w, 'DNG', :lat, :lng, :area, 300)"),
+            {"id": sid, "c": code, "n": name, "a": addr, "w": ward, "lat": lat, "lng": lng, "area": area})
+        done.append(f"trạm {sid}: {code} ({area})")
+    return done
+
+
 def migrate(url: str = Config.SQLALCHEMY_DATABASE_URI, delete_old_users: bool = False) -> list[str]:
     engine = create_engine(url)
     with engine.begin() as conn:
@@ -351,6 +368,8 @@ def migrate(url: str = Config.SQLALCHEMY_DATABASE_URI, delete_old_users: bool = 
         done += migrate_005(conn)
     with engine.begin() as conn:
         done += migrate_006(conn)
+    with engine.begin() as conn:
+        done += migrate_007(conn)
     return done
 
 

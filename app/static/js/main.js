@@ -39,6 +39,8 @@ import { mountSorterHud } from './ui/sorterHud.js';
 import { setupTour } from './ui/tour.js';
 import { setupPhysics } from './sim/physics.js';
 import { loadHdri, setupPostFx } from './postfx.js';
+import { AREA, VIEW } from './city/layout.js';
+import { setupNight } from './ui/night.js';
 
 export const ctx = { THREE };
 window.ATM = ctx; // tiện debug trên console
@@ -75,7 +77,7 @@ async function init() {
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
 
-  const camera = new THREE.PerspectiveCamera(40, container.clientWidth / container.clientHeight, 0.03, 240);
+  const camera = new THREE.PerspectiveCamera(40, container.clientWidth / container.clientHeight, 0.03, VIEW.far);
   camera.position.set(...VIEWS.overview.pos);
 
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -90,16 +92,16 @@ async function init() {
   controls.addEventListener('change', () => {
     // Không cho đi xuyên xuống đất / chạy quá xa
     const t = controls.target;
-    // vùng đi lại: dọc phố giữa 3 trạm, sang được cửa hàng đối diện, nhìn ra bãi biển
-    t.x = THREE.MathUtils.clamp(t.x, -70, 70);
-    t.y = THREE.MathUtils.clamp(t.y, -0.5, 4);
-    t.z = THREE.MathUtils.clamp(t.z, -26, 24);
+    // vùng đi lại: dọc phố giữa 3 trạm, sang được cửa hàng đối diện, nhìn ra cảnh sau lưng trạm (theo từng khu)
+    t.x = THREE.MathUtils.clamp(t.x, -VIEW.clampX, VIEW.clampX);
+    t.y = THREE.MathUtils.clamp(t.y, -0.5, VIEW.clampY ?? 4);
+    t.z = THREE.MathUtils.clamp(t.z, VIEW.clampZ[0], VIEW.clampZ[1]);
     if (camera.position.y < 0.08) camera.position.y = 0.08;
   });
   controls.update();
 
   scene.background = skyTexture();
-  scene.fog = new THREE.Fog(0xdbeaf5, 35, 150);
+  scene.fog = new THREE.Fog(VIEW.fogColor, ...VIEW.fog);
   const { sun } = buildLights(scene);
   const hdri = loadHdri(renderer, scene, '/static/vendor/hdri/sky_1k.hdr');
 
@@ -107,6 +109,7 @@ async function init() {
   scene.add(station.root);
 
   Object.assign(ctx, { renderer, scene, camera, controls, station, parts: station.parts, sun });
+  await AREA.load?.(ctx);           // dữ liệu bản đồ OpenStreetMap của khu (nếu có)
   ctx.street = buildStreet(ctx);
 
   mountViewButtons(document.getElementById('views'), camera, controls, ctx);
@@ -175,12 +178,11 @@ async function init() {
   setupPlayer(ctx);          // nhân vật: WASD, camera sau lưng / trên cao (V), xem tự do (F)
   setupMinimap(ctx);
   setupTour(ctx, bridge);
+  AREA.setup?.(ctx);                // nút / hiệu ứng riêng của khu (rồng phun lửa, sương mù...)
+  ctx.night = setupNight(ctx);       // nút ngày / đêm
 
-  // khung phố: sóng biển + người
-  ctx.onFrame.push((dt, t) => {
-    ctx.street.sea.update(t);
-    ctx.street.crowd.update(dt, t, camera.position);
-  });
+  // khung phố: cảnh động của khu (sóng, nước, hiệu ứng) + người
+  ctx.onFrame.push((dt, t) => ctx.street.update(dt, t, camera.position));
 
   const clock = new THREE.Clock();
   renderer.setAnimationLoop(() => {

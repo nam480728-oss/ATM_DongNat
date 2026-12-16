@@ -12,14 +12,16 @@
     <h1>Chọn khu ở Đà Nẵng</h1>
     {% for a in live %}
     {% set url = url_for('main.scene', slug=a.slug) %}
+    {% set sts = stations.get(a.slug, []) %}
+    {% set img %}<img src="{{ url_for('static', filename='ui/img/khu-' ~ a.slug ~ '.webp') }}" data-src-en="{{ url_for('static', filename='ui/img/khu-' ~ a.slug ~ '-en.webp') }}" width="1200" height="675" alt="">{% endset %}
     <article class="place" data-slug="{{ a.slug }}">
-      <a class="place-img" href="{{ url }}" tabindex="-1" aria-hidden="true"><img src="{{ url_for('static', filename='ui/img/khu-' ~ a.slug ~ '.webp') }}" data-src-en="{{ url_for('static', filename='ui/img/khu-' ~ a.slug ~ '-en.webp') }}" width="1200" height="675" alt=""></a>
+      {% if sts %}<a class="place-img" href="{{ url }}" tabindex="-1" aria-hidden="true">{{ img }}</a>{% else %}<span class="place-img">{{ img }}</span>{% endif %}
       <div class="place-text">
         <h2>{{ a.name }}</h2>
         <p>{{ a.note }}</p>
-        {% if stations %}
+        {% if sts %}
         <ul class="sts" aria-label="Trạm trong khu">
-          {% for s in stations %}<li class="lv-{{ s.level }}">{{ ic.icon('pin') }}<b>{{ s.code }}</b> đầy {{ s.percent }}%</li>{% endfor %}
+          {% for s in sts %}<li class="lv-{{ s.level }}">{{ ic.icon('pin') }}<b>{{ s.code }}</b> đầy {{ s.percent }}%</li>{% endfor %}
         </ul>
         <div class="acts"><a class="btn btn-sun" href="{{ url }}">Vào dùng thử</a><a class="btn btn-ghost" href="{{ url }}?xem=1">Xem tự động</a></div>
         {% else %}
@@ -28,10 +30,12 @@
       </div>
     </article>
     {% endfor %}
+    {% if later %}
     <h2 class="later-h">Sắp có</h2>
     <ul class="later">
       {% for a in later %}<li data-slug="{{ a.slug }}"><img src="{{ url_for('static', filename='ui/img/khu-' ~ a.slug ~ '.svg') }}" width="320" height="180" alt="" onerror="this.remove()"><b>{{ a.name }}</b><span>{{ a.note }}</span></li>{% endfor %}
     </ul>
+    {% endif %}
   </section>
   <section class="where" aria-label="Bản đồ các khu">
     <div id="map"></div>

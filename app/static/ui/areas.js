@@ -2,14 +2,13 @@
 import { $, esc, leaflet, tiles } from './lib.js';
 
 const areas = JSON.parse($('#areas').textContent), box = $('#map');
-const open = Boolean($('.place .acts'));            // còn trạm đang bật thì mới vào được
 
 try {
   await leaflet();
   const L = window.L, map = L.map(box, { scrollWheelZoom: false, zoomSnap: 0.5 });
   tiles(map);
   for (const a of areas) {
-    const ready = a.ready && open;
+    const ready = a.ready && Boolean($(`.place[data-slug="${a.slug}"] .acts`));   // khu còn trạm đang bật mới vào được
     const m = L.marker([a.lat, a.lng], {
       title: ready ? `Vào ${a.name}` : `${a.name}: sắp có`, alt: a.name, interactive: ready, keyboard: ready, zIndexOffset: ready ? 500 : 0,
       icon: L.divIcon({ className: `spot ${a.side} ${a.ready ? 'on' : ''}`.trim(), iconSize: [26, 26],

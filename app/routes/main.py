@@ -26,7 +26,7 @@ def _station(default=None):
 def home():
     """Trang chủ: 4 lối vào. Link cũ /?station=<id> chuyển sang bản 3D của trạm đó."""
     if request.args.get("station"):
-        return redirect(url_for("main.scene", slug=FIRST, station=request.args["station"]))
+        return _to_station_area()
     price_bottle, price_can = settings_service.get_prices()
     doors = [
         {"name": "Người dùng", "icon": "user", "url": url_for("user.page"), "note": "Số dư, lịch sử đổi và voucher"},
@@ -42,26 +42,53 @@ def home():
                            bottles=int(bottles), cans=int(cans), stations=Station.query.filter_by(is_active=True).count())
 
 
-def _active():
-    return Station.query.filter_by(is_active=True).order_by(Station.id).all()
+def _active(area=None):
+    q = Station.query.filter_by(is_active=True)
+    if area:
+        q = q.filter_by(area=area)
+    return q.order_by(Station.id).all()
+
+
+def _area_of(st):
+    a = BY_SLUG.get(st.area or "")
+    return a["slug"] if a and a["ready"] else FIRST
+
+
+def _to_station_area():
+    """Link cũ ?station=<id> (trang chủ, /demo-3d): vào cảnh 3D của khu có trạm đó."""
+    try:
+        st = db.session.get(Station, int(request.args["station"]))
+    except ValueError:
+        st = None
+    slug = _area_of(st) if st else FIRST       # trạm không có: cảnh 3D tự báo lỗi 404 như cũ
+    return redirect(url_for("main.scene", slug=slug, station=request.args["station"]))
 
 
 @bp.get("/demo-3d")
 def areas():
     """Chọn khu trên bản đồ Đà Nẵng. Link cũ /demo-3d?station=<id> vào thẳng cảnh 3D của trạm đó."""
     if request.args.get("station"):
-        return redirect(url_for("main.scene", slug=FIRST, station=request.args["station"]))
-    stations = [{"code": s.code or f"Trạm {s.id}", **station_service.fill_level(s)} for s in _active()[:3]]
-    return render_template("web/areas.html", areas=AREAS, stations=stations)
+        return _to_station_area()
+    by_area = {}
+    for s in _active():
+        by_area.setdefault(_area_of(s), []).append({"code": s.code or f"Trạm {s.id}", **station_service.fill_level(s)})
+    return render_template("web/areas.html", areas=AREAS, stations=by_area)
 
 
 @bp.get("/demo-3d/<slug>")
 def scene(slug):
-    """Cảnh 3D của một khu: 3 trạm đầu tiên đang hoạt động đứng thẳng hàng trên vỉa hè ven biển + cửa hàng demo đối diện.
-    ?station=<id> chọn trạm đang dùng (trạm ngoài 3 trạm đầu thì thay vào vị trí giữa). ?xem=1 mở sẵn Xem tự động."""
+    """Cảnh 3D của một khu: 3 trạm đầu tiên đang hoạt động của khu đứng thẳng hàng + cửa hàng / ki-ốt demo đối diện.
+    ?station=<id> chọn trạm đang dùng (trạm ngoài 3 trạm đầu thì thay vào vị trí giữa; trạm của khu khác thì chuyển sang
+    khu đó). ?xem=1 mở sẵn Xem tự động."""
     area = BY_SLUG.get(slug) or abort(404)
-    active = _active()
-    if not area["ready"] or not active:
+    if not area["ready"]:
+        return redirect(url_for("main.areas"))
+    if request.args.get("station"):
+        st = _station()
+        if _area_of(st) != slug:
+            return redirect(url_for("main.scene", slug=_area_of(st), **request.args))
+    active = [s for s in _active() if _area_of(s) == slug]
+    if not active:
         return redirect(url_for("main.areas"))
     st = _station(default=active[0].id)
     street = active[:3]

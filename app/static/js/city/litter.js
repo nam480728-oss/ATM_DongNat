@@ -2,7 +2,7 @@
 // mang tới trạm bỏ khay / lỗ từ thiện / thùng rác mini. Rác mới thỉnh thoảng xuất hiện lại (tối đa MAX vật).
 import * as THREE from 'three';
 import { ITEM_TYPES, createItem } from '../items/itemFactory.js';
-import { L } from './street.js';
+import { AREA, L } from './layout.js';
 import { groundY } from '../player/player.js';
 
 const MAX = 12;
@@ -16,11 +16,13 @@ export function setupLitter(ctx) {
 
   function spot() {
     for (let k = 0; k < 30; k++) {
-      const onSand = Math.random() < 0.4;
-      const x = (Math.random() - 0.5) * 70;
-      const z = onSand ? -5 - Math.random() * 10 : 1.2 + Math.random() * 2.2;
-      if (slots.some((s) => Math.abs(x - s.x) < 1.6 && z < 1.6)) continue;      // không rơi sát trạm
-      if (!onSand && [-17.5, -10.5, -3.5, 3.5, 10.5, 17.5].some((lx) => Math.abs(x - lx) < 0.5 && z > 3.2)) continue;
+      const extra = AREA.litterSpot?.();                 // chỗ riêng của khu (bãi cát, bãi cỏ...)
+      const onWalk = !extra;
+      const x = extra ? extra.x : (Math.random() - 0.5) * 70;
+      const z = extra ? extra.z : 1.2 + Math.random() * 2.2;
+      if (slots.some((s) => Math.abs(x - s.x) < 1.6 && Math.abs(z) < 1.6)) continue;      // không rơi sát trạm
+      if (onWalk && L.LAMPS_WALK.some((lx) => Math.abs(x - lx) < 0.5 && z > 3.2)) continue;
+      if (ctx.player?.blockedAt?.(x, z)) continue;        // không rơi vào trong nhà, bồn cây, lan can
       if (items.some((it) => Math.hypot(it.userData.sx - x, it.userData.sz - z) < 2)) continue;
       return { x, z };
     }

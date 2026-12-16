@@ -5,7 +5,7 @@
 // Va chạm: hình tròn bán kính R với các hộp chữ nhật (trạm, cửa hàng, nhà phố, ghế, bồn cây, lan can kè có khe bậc thang).
 import * as THREE from 'three';
 import { makePerson } from '../city/people.js';
-import { L, STAIRS_X } from '../city/street.js';
+import { AREA, L } from '../city/layout.js';
 import { D } from '../station/dims.js';
 import { VIEWS, flyTo } from '../ui/viewButtons.js';
 import { toast } from '../ui/toast.js';
@@ -17,21 +17,14 @@ const FOLLOW = { min: 1.6, max: 7, minPolar: 0.25, maxPolar: 1.52 };
 const HIGH = { min: 10, max: 38, minPolar: 0.12, maxPolar: 1.05 };
 const FREE = { min: 0.12, max: 16, minPolar: 0, maxPolar: Math.PI / 2 - 0.02 };
 
-/** Độ cao mặt đất tại (x, z) phố */
+/** Độ cao mặt đất tại (x, z) phố: khu tự tính phần riêng (bãi cát, bậc đá, mặt cầu...), còn lại là phố chung */
 export function groundY(x, z) {
+  const a = AREA.groundY?.(x, z);
+  if (a != null) return a;
   const S = L.SHOP;
   if (z >= S.z && z <= S.z + S.d && Math.abs(x - S.x) < S.w / 2) return 0.06;    // sàn cửa hàng
-  if (z > L.ROAD.z1 && z < L.ROAD.z2) return -0.15;
-  if (z >= L.WALK.z1) return 0;
-  const A = L.SAND;
-  const t = THREE.MathUtils.clamp((A.z1 - z) / (A.z1 - A.shoreZ), 0, 1.3);
-  const sand = A.y1 + (A.y2 - A.y1) * Math.min(t, 1) - Math.max(0, t - 1) * 0.6;
-  const bottom = L.WALK.z1 - 1.5;                      // chân bậc thang
-  if (STAIRS_X.some((s) => Math.abs(x - s) < 0.75) && z > bottom) {
-    const k = (L.WALK.z1 - z) / 1.5;
-    return THREE.MathUtils.lerp(0, sand, k);
-  }
-  return sand;
+  if (L.ROAD.cars && z > L.ROAD.z1 && z < L.ROAD.z2) return -0.15;
+  return 0;
 }
 
 function buildColliders(slots) {
@@ -44,24 +37,14 @@ function buildColliders(slots) {
   box(S.x - hw - 0.12, z0, S.x - hw + 0.1, z1 + 0.1);
   box(S.x + hw - 0.1, z0, S.x + hw + 0.12, z1 + 0.1);
   box(S.x - hw, z1 - 0.1, S.x + hw, z1 + 0.12);
-  for (const x of [-2.6, 0, 2.6]) box(S.x + x - 1.1, z0 + S.d - 1.65, S.x + x + 1.1, z0 + S.d - 1.15);   // kệ
+  for (const x of S.shelves) box(S.x + x - 1.1, z0 + S.d - 1.65, S.x + x + 1.1, z0 + S.d - 1.15);   // kệ
   box(S.x + hw - 0.95, z0 + 1.25, S.x + hw - 0.25, z0 + 3.95);                 // tủ lạnh
-  box(S.x - 3.6, z0 + 1.25, S.x - 1.2, z0 + 1.95);                              // quầy thu ngân
-  box(-80, z0 - 0.1, S.x - hw - 0.1, z0 + 12);                                  // dãy nhà phố
-  box(S.x + hw + 0.1, z0 - 0.1, 80, z0 + 12);
-  for (const x of [-14, -4.2, 4.2, 14]) box(x - 0.78, -2.45, x + 0.78, -1.85);  // ghế
-  for (const x of [-10.5, 10.5]) box(x - 0.72, -2.55, x + 0.72, -2.05);         // bồn cây
-  for (const x of [-17.5, -10.5, -3.5, 3.5, 10.5, 17.5]) box(x - 0.12, L.WALK.z2 - 0.37, x + 0.12, L.WALK.z2 - 0.13);
-  for (const x of [-17.5, -3.5, 10.5, 24.5]) box(x - 0.12, L.OPP.z1 + 0.13, x + 0.12, L.OPP.z1 + 0.37);
-  for (const x of [-24, -10.5, -3.5, 3.5, 10.5, 24]) box(x + 0.7, -2.5, x + 1.1, -2.1);   // gốc cọ ven kè
-  // kè + lan can, chừa khe bậc thang
-  const gaps = STAIRS_X.map((s) => [s - 0.68, s + 0.68]).sort((a, b) => a[0] - b[0]);
-  let x = -80;
-  for (const [a, b] of gaps) { box(x, L.WALK.z1 - 0.23, a, L.WALK.z1 + 0.17); x = b; }
-  box(x, L.WALK.z1 - 0.23, 80, L.WALK.z1 + 0.17);
-  // thành 2 bên bậc thang (không bước hụt xuống kè)
-  for (const s of STAIRS_X) { box(s - 0.8, L.WALK.z1 - 1.5, s - 0.7, L.WALK.z1); box(s + 0.7, L.WALK.z1 - 1.5, s + 0.8, L.WALK.z1); }
-  box(-6.75, -15.75, -5.25, -14.25);                                            // chòi cứu hộ
+  box(S.x - hw + 0.9, z0 + 1.25, S.x - hw + 3.3, z0 + 1.95);                   // quầy thu ngân
+  for (const [x, z] of L.BENCHES) box(x - 0.78, z - 0.3, x + 0.78, z + 0.3);   // ghế
+  for (const [x, z] of L.PLANTERS) box(x - 0.72, z - 0.25, x + 0.72, z + 0.25); // bồn cây
+  for (const x of L.LAMPS_WALK) box(x - 0.12, L.WALK.z2 - 0.37, x + 0.12, L.WALK.z2 - 0.13);
+  for (const x of L.LAMPS_OPP) box(x - 0.12, L.OPP.z1 + 0.13, x + 0.12, L.OPP.z1 + 0.37);
+  AREA.colliders?.(box);                                                         // nhà, kè, lan can, tượng... của khu
   return B;
 }
 
@@ -210,12 +193,17 @@ export function setupPlayer(ctx) {
   window.addEventListener('blur', () => keys.clear());
 
   // ---------------------------------------------------------------- di chuyển + va chạm
-  function blocked(x, z) {
-    if (x < -58 || x > 58 || z < L.SAND.shoreZ - 4 || z > L.SHOP.z + L.SHOP.d) return true;
+  function blockedStatic(x, z) {
+    const Bd = AREA.bounds;
+    if (x < Bd.x1 || x > Bd.x2 || z < Bd.z1 || z > Bd.z2 || AREA.blocked?.(x, z)) return true;
     for (const [x1, z1, x2, z2] of colliders) {
       const cx = Math.max(x1, Math.min(x, x2)), cz = Math.max(z1, Math.min(z, z2));
       if ((x - cx) ** 2 + (z - cz) ** 2 < R * R) return true;
     }
+    return false;
+  }
+  function blocked(x, z) {
+    if (blockedStatic(x, z)) return true;
     for (const v of ctx.traffic?.vehicles || []) {          // không đi xuyên xe đang đỗ / chạy
       if (Math.abs(x - v.x) < v.half + R && Math.abs(z - v.z) < (v.kind === 'car' ? 0.9 : 0.3) + R) return true;
     }
@@ -296,6 +284,8 @@ export function setupPlayer(ctx) {
     get walking() { return mode === 'follow' || mode === 'high'; },
     get atStation() { return mode === 'use' || mode === 'free'; },
     setMode, standAtStation, toWorld, groundY,
+    /** vị trí (x, z) phố bị chặn bởi nhà, lan can, bồn cây... (không tính xe) */
+    blockedAt: (x, z) => blockedStatic(x, z),
     setHolding(on) { held.visible = !!on; },
     onCityShift() { /* camera + đích quay đã dời cùng khung phố trong stations.select */ },
     /** mở quầy thu ngân: camera nhìn vào quầy, bảng thu ngân hiện ra */

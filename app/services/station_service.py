@@ -8,6 +8,7 @@ import re
 
 from sqlalchemy import func
 
+from app.areas import BY_SLUG
 from app.models import Station, db
 
 # Mã viết tắt nội bộ của hệ thống (không phải mã hành chính chính thức)
@@ -68,6 +69,10 @@ def apply_address(st: Station, data: dict) -> None:
         if p not in PROVINCE_NAME:
             raise StationError("Vui lòng chọn tỉnh / thành phố")
         st.province = p
+    if "area" in data:
+        if data.get("area") not in BY_SLUG:
+            raise StationError("Vui lòng chọn khu trong Demo 3D")
+        st.area = data["area"]
     if "lat" in data:
         st.lat = _coord(data.get("lat"), 8.0, 23.5, "Vĩ độ")
     if "lng" in data:
@@ -106,4 +111,5 @@ def station_info(st: Station) -> dict:
         "full_address": full_address(st),
         "lat": float(st.lat) if st.lat is not None else None,
         "lng": float(st.lng) if st.lng is not None else None,
+        "area": st.area,
     }

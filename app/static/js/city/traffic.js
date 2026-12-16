@@ -2,7 +2,7 @@
 // gặp nhân vật / người đi bộ trước mũi xe thì giảm tốc, dừng hẳn, bấm còi; không bao giờ đâm vào người.
 // Vẽ bằng InstancedMesh (mỗi bộ phận 1 lệnh vẽ cho mọi xe).
 import * as THREE from 'three';
-import { L } from './street.js';
+import { L } from './layout.js';
 
 const ROAD_Y = -0.15;
 const HALF = 58;
@@ -24,12 +24,14 @@ function merge(geos) {
 const wheel = (r, w, x, z) => { const g = new THREE.CylinderGeometry(r, r, w, 12); g.rotateX(Math.PI / 2); g.translate(x, r, z); return g; };
 
 export function setupTraffic(ctx) {
+  if (!L.ROAD.cars) { ctx.traffic = { vehicles: [] }; return ctx.traffic; }      // khu không có đường xe chạy
   const city = ctx.street.city;
   const mid = (L.ROAD.z1 + L.ROAD.z2) / 2;
+  const off = Math.max(1.15, (L.ROAD.z2 - L.ROAD.z1) * 0.16);      // đường 7 m: 1,15 m; đường 4 làn: xa tim đường hơn
   // làn: hướng +x đi phía +z (bên phải theo chiều đi), hướng -x phía -z
   const lanes = [
-    { z: mid + 1.15, dir: 1, kind: 'car' }, { z: L.ROAD.z2 - 0.75, dir: 1, kind: 'bike' },
-    { z: mid - 1.15, dir: -1, kind: 'car' }, { z: L.ROAD.z1 + 0.75, dir: -1, kind: 'bike' },
+    { z: mid + off, dir: 1, kind: 'car' }, { z: L.ROAD.z2 - 0.75, dir: 1, kind: 'bike' },
+    { z: mid - off, dir: -1, kind: 'car' }, { z: L.ROAD.z1 + 0.75, dir: -1, kind: 'bike' },
   ];
   const V = [];
   for (const lane of lanes) {

@@ -209,6 +209,7 @@ class Station(db.Model):
     province = db.Column(db.String(3))                          # mã tỉnh / thành (services/station_service.py)
     lat = db.Column(db.Numeric(9, 6))
     lng = db.Column(db.Numeric(9, 6))
+    area = db.Column(db.String(20), nullable=False, default="my-khe")   # khu Demo 3D (app/areas.py)
     is_active = db.Column(db.Boolean, nullable=False, default=True)
     storage_count = db.Column(db.Integer, nullable=False, default=0)
     storage_capacity = db.Column(db.Integer, nullable=False, default=300)
@@ -326,6 +327,6 @@ REQUIRED_COLUMNS = {
     "payouts": ("source", "is_guest", "guest_phone", "phone_verified", "is_auto", "ref"),
     "vouchers": ("guest_phone",),
     "orders": ("card_user_id", "card_amount", "ref"),
-    "station": ("bin_bottle", "public_left", "address", "code", "ward", "province", "lat"),
+    "station": ("bin_bottle", "public_left", "address", "code", "ward", "province", "lat", "area"),
     "merchants": ("is_demo",),
 }

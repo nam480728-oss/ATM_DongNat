@@ -81,6 +81,14 @@ def test_stations_create_update(ctx):
     assert c.patch("/api/admin/stations/2", json={"is_active": False}).status_code == 200
     assert c.get("/screen?station=2").status_code == 404
     assert c.get("/screen?station=99").status_code == 404
+    # khu Demo 3D của trạm
+    assert [a["slug"] for a in c.get("/api/admin/areas").get_json()][:2] == ["my-khe", "cau-rong"]
+    r = c.post("/api/admin/stations", json={"name": "Trạm Cầu Vàng 4", "address": "Bà Nà", "ward": "Xã Bà Nà",
+                                             "province": "DNG", "area": "cau-vang"})
+    assert r.status_code == 201 and r.get_json()["area"] == "cau-vang"
+    assert c.get("/api/admin/stations").get_json()[0]["area"] == "my-khe"           # mặc định
+    assert c.patch("/api/admin/stations/1", json={"area": "linh-ung"}).get_json()["area"] == "linh-ung"
+    assert c.patch("/api/admin/stations/1", json={"area": "khong-co"}).status_code == 400
 
 
 def test_update_settings(ctx):

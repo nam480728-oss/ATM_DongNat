@@ -16,29 +16,41 @@ def start(ctx):
     return r.get_json()["key"], tour.get(ctx["app"], r.get_json()["key"])
 
 
+def add_area_stations(app):
+    """3 trạm mẫu cho mỗi khu (như database/schema.sql); trạm 1 đã có sẵn trong conftest."""
+    from app.areas import sample_stations
+    with app.app_context():
+        for sid, code, name, addr, ward, lat, lng, area in sample_stations():
+            st = db.session.get(Station, sid) or Station(id=sid)
+            st.code, st.name, st.address, st.ward, st.province, st.lat, st.lng, st.area = code, name, addr, ward, "DNG", lat, lng, area
+            db.session.add(st)
+        db.session.commit()
+
+
 def test_area_page(ctx):
     c = ctx["client"]
     html = c.get("/demo-3d").get_data(as_text=True)
     assert [a["name"] for a in AREAS if a["name"] not in html] == []
-    assert set(re.findall(r'href="(/demo-3d/[^"?]+)', html)) == {"/demo-3d/my-khe"}       # khu chưa làm: không có link
-    later = html.split('class="later"')[1]
-    assert all(a["name"] in later for a in AREAS if not a["ready"]) and "Vị trí mô phỏng" in html
+    # chỉ trạm 1 (Mỹ Khê): khu chưa có trạm nào đang bật thì không có link
+    assert set(re.findall(r'href="(/demo-3d/[^"?]+)', html)) == {"/demo-3d/my-khe"}
+    assert "Vị trí mô phỏng" in html and 'class="later"' not in html          # 5 khu đều đã có cảnh 3D
     assert c.get("/demo-3d?station=1").headers["Location"].endswith("/demo-3d/my-khe?station=1")
-    assert c.get("/demo-3d/cau-rong").headers["Location"].endswith("/demo-3d")
+    assert c.get("/demo-3d/cau-rong").headers["Location"].endswith("/demo-3d")   # khu chưa có trạm
     assert c.get("/demo-3d/khong-co").status_code == 404
 
-
-def test_scene_opens_first_active_station(ctx):
-    with ctx["app"].app_context():
-        db.session.add(Station(id=2, name="Trạm 2", code="DNG-002"))
-        db.session.get(Station, 1).is_active = False
-        db.session.commit()
-    assert "window.STATION_ID = 2" in ctx["client"].get("/demo-3d/my-khe").get_data(as_text=True)
-    with ctx["app"].app_context():
-        db.session.get(Station, 2).is_active = False
-        db.session.commit()
-    assert ctx["client"].get("/demo-3d/my-khe").status_code == 302        # không còn trạm nào: về trang chọn khu
-    assert "Chưa có trạm nào đang bật" in ctx["client"].get("/demo-3d").get_data(as_text=True)
+    add_area_stations(ctx["app"])
+    html = c.get("/demo-3d").get_data(as_text=True)
+    assert set(re.findall(r'href="(/demo-3d/[^"?]+)', html)) == {f"/demo-3d/{a['slug']}" for a in AREAS}
+    for code in ("DNG-004", "DNG-009", "DNG-015"):
+        assert code in html
+    page = c.get("/demo-3d/cau-rong").get_data(as_text=True)
+    assert 'window.AREA_SLUG = "cau-rong"' in page and "window.STATION_ID = 4" in page
+    assert '"code": "DNG-006"' in page and '"code": "DNG-001"' not in page        # chỉ trạm của khu
+    # trạm của khu khác: chuyển sang đúng khu, giữ ?station
+    r = c.get("/demo-3d/my-khe?station=14&xem=1")
+    assert r.status_code == 302 and "/demo-3d/cau-vang?" in r.headers["Location"] and "station=14" in r.headers["Location"]
+    assert c.get("/?station=8").headers["Location"].endswith("/demo-3d/linh-ung?station=8")
+    assert "window.STATION_ID = 11" in c.get("/demo-3d/ngu-hanh-son?station=11").get_data(as_text=True)
 
 
 def test_simulation_never_uses_model(ctx):

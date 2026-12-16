@@ -6,7 +6,7 @@ Trang chủ có 4 lối vào, dùng chung một tài khoản và một cơ sở 
 |---|---|---|
 | **Người dùng** | Số dư, lịch sử đổi, rút tiền, thẻ voucher, từ thiện, tìm ATM | Số điện thoại + mật khẩu |
 | **Admin** | Quản lý ATM, người dùng, tiền, từ thiện, an ninh, nhật ký | Một mật khẩu chung |
-| **Demo 3D** | Dùng thử trạm trong cảnh biển Mỹ Khê, có nút Xem tự động | Nhập số điện thoại trên màn hình ATM |
+| **Demo 3D** | Dùng thử trạm ở 5 khu Đà Nẵng (Mỹ Khê, Cầu Rồng, Chùa Linh Ứng, Ngũ Hành Sơn, Cầu Vàng), có nút Xem tự động | Nhập số điện thoại trên màn hình ATM |
 | **Demo thực tế** | Nhận diện chai, lon thật qua camera rồi cộng tiền | Phải đăng nhập tài khoản trước |
 
 > **Đây là bản demo.** Không có tiền thật nào được chuyển và không có tin nhắn OTP nào được gửi (mã luôn là `123456`). Ai biết số điện thoại của người khác cũng qua được bước OTP, nên **không đưa lên Internet** khi chưa làm mục [Trước khi dùng thật](#trước-khi-dùng-thật).
@@ -56,7 +56,7 @@ Cần Python 3.11, MySQL/MariaDB. GPU NVIDIA nên có cho trang Demo thực tế
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
 pip install -r requirements.txt
 # Database: chạy database/schema.sql trên MySQL/MariaDB (database atm_db) – Navicat: Query → New Query → Run
-python tools/migrate.py            # nâng cấp database cũ + tạo cửa hàng demo PEACEMART (chạy lại an toàn; bản 003 cần --delete-old-users)
+python tools/migrate.py            # nâng cấp database cũ + cửa hàng demo PEACEMART + 12 trạm cho 4 khu 3D mới (chạy lại an toàn; bản 003 cần --delete-old-users)
 copy .env.example .env             # sửa SECRET_KEY (chuỗi ngẫu nhiên), DATABASE_URL, ADMIN_PASSWORD
 python run.py
 ```
@@ -102,7 +102,17 @@ rồi thêm dòng `"câu tiếng Việt": "English"` vào `en.js`. Chỗ thay đ
 
 ## Cách dùng bản mô phỏng
 
-**Chọn khu:** trang `/demo-3d` có bản đồ Đà Nẵng. Hiện mở khu **Biển Mỹ Khê** (3 trạm DNG-001 đến 003); Cầu Rồng, Chùa Linh Ứng, Ngũ Hành Sơn, Cầu Vàng ghi "Sắp có". Vị trí là mô phỏng, ngoài đời chưa có máy nào ở đó.
+**Chọn khu:** trang `/demo-3d` có bản đồ Đà Nẵng với 5 khu, mỗi khu 3 trạm (cột `station.area`, sửa ở trang Admin, mục ATM):
+
+| Khu | Trạm | Cảnh |
+|---|---|---|
+| Biển Mỹ Khê `/demo-3d/my-khe` | DNG-001 đến 003 | Vỉa hè ven biển, bãi cát, cửa hàng PEACE Mart bên kia đường |
+| Cầu Rồng `/demo-3d/cau-rong` | DNG-004 đến 006 | Công viên bờ Đông sông Hàn, đường Trần Hưng Đạo 4 làn, Cầu Rồng có xe chạy; nút **Rồng phun lửa** (phun lửa rồi phun nước) |
+| Chùa Linh Ứng `/demo-3d/linh-ung` | DNG-007 đến 009 | Quảng trường trước tượng Quan Âm 67 m, nhìn ra vịnh Đà Nẵng |
+| Ngũ Hành Sơn `/demo-3d/ngu-hanh-son` | DNG-010 đến 012 | Chân núi Thủy Sơn, cổng và bậc đá lên chùa, làng đá Non Nước bên kia đường |
+| Cầu Vàng `/demo-3d/cau-vang` | DNG-013 đến 015 | Quảng trường đầu cầu, hai bàn tay đá, sương mù; đi bộ lên cầu được |
+
+Bốn khu mới có ki-ốt PEACE Mart nhỏ (quét voucher như cửa hàng ở Mỹ Khê). Nút **Ban đêm / Ban ngày** dùng được ở mọi khu. Đường, sông, nhà lấy từ OpenStreetMap (© OpenStreetMap contributors, dữ liệu đã chuyển sẵn trong `app/static/osm/`, tạo lại bằng `python tools/osm_areas.py --fetch`); công trình nổi tiếng dựng tay theo kích thước công bố. Vị trí trạm là mô phỏng, ngoài đời chưa có máy nào ở đó.
 
 **Xem tự động** (nút trên cùng bên phải trong cảnh 3D): máy tự chạy trọn một lượt khoảng 90 giây, có chữ giải thích 10 bước: nhập SĐT, bỏ 2 chai 1 lon, quét, phân loại, nhập OTP, in voucher. Lượt xem chạy trên một ATM tạm trong `data/tours/` (SQLite riêng, xem xong tự xóa), **không ghi gì vào CSDL thật** và không hiện ở trang Admin. Bấm **Dừng xem** hoặc `Esc` để thôi.
 
@@ -207,10 +217,13 @@ app/
                           items/trashManager.js (đường đi của rác), postfx.js (HDRI + hậu kỳ),
                           ui/alarm.js (còi + đèn đỏ), ui/sorterHud.js (ảnh quét + khu phân loại),
                           station/securityCam.js (camera giám sát), station/interiorCull.js (bớt vẽ cơ cấu khuất),
-                          city/street.js (đường ven biển, 3 trạm, chuyển trạm), city/people.js (người), city/shop.js
+                          city/street.js (vỉa hè, đường, 3 trạm, chuyển trạm), city/people.js (người), city/shop.js
                           (cửa hàng, ví voucher, giỏ hàng), city/merge.js (gộp mesh), ui/quality.js (chế độ đồ họa),
                           player/player.js (nhân vật WASD + camera), city/traffic.js (xe cộ), city/npcs.js (người bỏ rác,
                           qua đường), city/litter.js (rác dưới đất), ui/minimap.js (bản đồ nhỏ)
+                          city/layout.js (chọn khu theo window.AREA_SLUG), city/areas/*.js (mỗi khu một file: myKhe,
+                          cauRong, linhUng, nguHanhSon, cauVang; common.js = hàm dùng chung), city/osm.js (dựng nhà,
+                          đường từ OpenStreetMap), city/particles.js (lửa, nước, sương mù), ui/night.js (ngày / đêm)
   static/vendor/          three.js r160 (+ addons hậu kỳ), Rapier 0.12 (WASM, Apache-2.0), HDRI Poly Haven (CC0), gsap, socket.io
   static/textures/real/   Ảnh thật (đã tách nền) phủ lên vật 3D
   static/screen/          Màn hình cảm ứng (SĐT, vãng lai, OTP, nhận tiền, lỗ từ thiện) + bộ gõ Telex
@@ -227,7 +240,8 @@ models/
   report.md               Báo cáo model
 database/schema.sql       Tạo bảng MySQL
 tests/                    pytest (SQLite in-memory, không đụng atm_db)
-tools/                    i18n_scan.py (tìm chữ chưa dịch), migrate.py, backup_db.py (sao lưu CSDL ra .sql), cleanup_test_data.py, tao_anh_that_3d.py
+tools/                    i18n_scan.py (tìm chữ chưa dịch), migrate.py, backup_db.py (sao lưu CSDL ra .sql), cleanup_test_data.py, tao_anh_that_3d.py,
+                          osm_areas.py (tải và chuyển dữ liệu OpenStreetMap cho các khu 3D)
 ```
 
 Scene 3D đóng vai "phần cứng ảo". Nó gửi sự kiện cảm biến: cửa khoang nạp, cửa sau, xe thùng, vật rơi qua lỗ từ thiện. Nó nhận lệnh cơ cấu và báo khi chạy xong:

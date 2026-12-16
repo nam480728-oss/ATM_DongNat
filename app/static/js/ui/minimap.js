@@ -2,7 +2,7 @@
 // rác trên đường (chấm vàng), xe cộ, người bỏ rác, nhân vật (mũi tên theo hướng nhìn) + hình quạt tầm nhìn camera.
 // Bấm vào bản đồ: cắm cờ đích đến (hiện cột sáng trong cảnh 3D + khoảng cách). Bấm nút +/− để đổi tỉ lệ.
 import * as THREE from 'three';
-import { L } from '../city/street.js';
+import { AREA, L } from '../city/layout.js';
 import { icon } from './icons.js';
 
 export function setupMinimap(ctx) {
@@ -40,14 +40,20 @@ export function setupMinimap(ctx) {
     const sz = (z) => H / 2 + (z - c.z) * scale;
     const rect = (x1, z1, x2, z2, col) => { g.fillStyle = col; g.fillRect(sx(x1), sz(z1), (x2 - x1) * scale, (z2 - z1) * scale); };
     g.clearRect(0, 0, W, H);
-    rect(-200, -200, 200, L.SAND.shoreZ, '#38bdf8');                 // biển
-    rect(-200, L.SAND.shoreZ, 200, L.WALK.z1, '#fde68a');             // cát
-    rect(-200, L.WALK.z1, 200, L.WALK.z2, '#d6d3d1');                 // vỉa hè
-    rect(-200, L.ROAD.z1, 200, L.ROAD.z2, '#475569');                 // đường
-    rect(-200, L.OPP.z1, 200, L.OPP.z2, '#d6d3d1');
-    rect(-200, L.OPP.z2, 200, 60, '#a8a29e');                         // dãy nhà
-    g.strokeStyle = '#f8fafc'; g.setLineDash([6, 6]); g.lineWidth = 1;
-    g.beginPath(); g.moveTo(0, sz((L.ROAD.z1 + L.ROAD.z2) / 2)); g.lineTo(W, sz((L.ROAD.z1 + L.ROAD.z2) / 2)); g.stroke(); g.setLineDash([]);
+    g.fillStyle = AREA.mapGround || '#c9d6b8'; g.fillRect(0, 0, W, H);   // nền đất / cỏ
+    const path = (a) => { g.beginPath(); for (let i = 0; i < a.length; i += 2) g[i ? 'lineTo' : 'moveTo'](sx(a[i]), sz(a[i + 1])); };
+    AREA.minimap?.({ g, rect, sx, sz, scale, c,
+      poly(a, col) { path(a); g.closePath(); g.fillStyle = col; g.fill(); },
+      line(a, w, col) { path(a); g.strokeStyle = col; g.lineWidth = Math.max(1, w * scale); g.lineJoin = 'round'; g.stroke(); } });
+    const H2 = AREA.mapHalf ?? L.HALF;
+    rect(-H2, L.WALK.z1, H2, L.WALK.z2, '#d6d3d1');                   // vỉa hè
+    if (L.ROAD.cars) {
+      rect(-H2, L.ROAD.z1, H2, L.ROAD.z2, '#475569');                  // đường
+      g.strokeStyle = '#f8fafc'; g.setLineDash([6, 6]); g.lineWidth = 1;
+      g.beginPath(); g.moveTo(sx(-H2), sz((L.ROAD.z1 + L.ROAD.z2) / 2)); g.lineTo(sx(H2), sz((L.ROAD.z1 + L.ROAD.z2) / 2)); g.stroke(); g.setLineDash([]);
+    } else rect(-H2, L.WALK.z2, H2, L.OPP.z1, '#e7e1d6');               // quảng trường
+    rect(-H2, L.OPP.z1, H2, L.OPP.z2, '#d6d3d1');
+    AREA.minimapTop?.({ g, rect, sx, sz, scale, c });
     // cửa hàng
     const S = L.SHOP;
     rect(S.x - S.w / 2, S.z, S.x + S.w / 2, S.z + S.d, '#0369a1');
@@ -92,7 +98,7 @@ export function setupMinimap(ctx) {
     }
     // bắc / ghi chú hướng
     g.fillStyle = '#14231a'; g.font = '600 21px "Be Vietnam Pro", sans-serif'; g.textAlign = 'left';
-    g.fillText('Biển', 12, 28);
+    g.fillText(AREA.mapLabel || '', 12, 28);
     info.textContent = goal ? `Đích: ${Math.round(Math.hypot(goal.x - c.x, goal.z - c.z))} m` : 'Bấm để cắm cờ đích';
   }
 

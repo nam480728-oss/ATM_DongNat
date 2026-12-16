@@ -25,6 +25,7 @@
   <script>
     window.STATION_ID = {{ station.id }};
     window.AREA = {{ area.name | tojson }};
+    window.AREA_SLUG = {{ area.slug | tojson }};
     window.STREET = {{ street | tojson }};          // 3 trạm thẳng hàng trên vỉa hè (trái -> phải)
     window.DEMO_SHOP = {{ demo_shop | tojson }};     // cửa hàng demo đối diện (quầy thu ngân nhận voucher)
     window.DEV_TOOLS = {{ dev | tojson }};

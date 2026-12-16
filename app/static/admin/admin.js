@@ -7,7 +7,7 @@ import { settings, shops } from './shops.js';
 
 const PAGES = { '': overview, atm, 'nguoi-dung': users, 'rut-nap': money, 'tu-thien': charity, 'an-ninh': security, 'nhat-ky': logs,
   'giao-dich': transactions, voucher: shops, 'cai-dat': settings };
-const NEEDS = { atm: async () => ({ provinces: await api('provinces') }), 'nhat-ky': async () => ({ actions: await api('logs/actions') }) };
+const NEEDS = { atm: async () => { const [provinces, areas] = await Promise.all([api('provinces'), api('areas')]); return { provinces, areas }; }, 'nhat-ky': async () => ({ actions: await api('logs/actions') }) };
 const view = $('#view');
 let page = null, turn = 0, seen = null;
 

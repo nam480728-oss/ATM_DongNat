@@ -62,7 +62,7 @@ export function buildCrowd(layout) {
     }
   }
   // bơi (chỉ thấy đầu, vai, tay sải) + đứng tắm ngâm nước
-  const S = layout.sea;
+  const S = layout.sea || { swimmers: 0, bathers: 0 };
   for (let i = 0; i < S.swimmers; i++) {
     add({ kind: 'swim', x: S.x1 + Math.random() * (S.x2 - S.x1), z: S.z1 + Math.random() * (S.z2 - S.z1), dir: Math.random() < 0.5 ? 1 : -1,
       speed: 0.35 + Math.random() * 0.25, shirt: rnd(SKIN), shorts: rnd(SWIM), bare: true, y: S.y });
@@ -72,7 +72,9 @@ export function buildCrowd(layout) {
       shirt: rnd(SWIM), shorts: rnd(SWIM), bare: true, y: S.y, depth: 0.45 + Math.random() * 0.5 });
   }
   // nằm phơi nắng dưới dù
-  for (const l of layout.loungers) add({ kind: 'lie', x: l.x, z: l.z, y: l.y, rot: l.rot, shirt: rnd(SWIM), shorts: rnd(SWIM), bare: true });
+  // đứng ngắm cảnh (lan can, chân tượng, trên cầu)
+  for (const st of layout.standers || []) add({ kind: 'stand', x: st.x, z: st.z, y: st.y || 0, rot: st.rot || 0, shirt: rnd(SHIRT), shorts: rnd(SHORTS) });
+  for (const l of layout.loungers || []) add({ kind: 'lie', x: l.x, z: l.z, y: l.y, rot: l.rot, shirt: rnd(SWIM), shorts: rnd(SWIM), bare: true });
 
   const n = people.length;
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 });
@@ -138,6 +140,9 @@ export function buildCrowd(layout) {
         y = p.y - p.depth + Math.sin(t * 1.2 + p.phase) * 0.06;  // sóng nhấp nhô
         armZ = 0.5 + Math.sin(t * 1.7 + p.phase) * 0.35;
         legSpread = 0.08;
+      } else if (p.kind === 'stand') {
+        yaw = p.rot + Math.sin(t * 0.25 + p.phase) * 0.25;
+        armZ = 0.08; armSwing = Math.sin(t * 0.8 + p.phase) * 0.1;
       } else if (p.kind === 'lie') {
         yaw = p.rot; pitch = -Math.PI / 2; y = p.y + 0.02;
         armZ = 0.25; armSwing = Math.PI;                   // gối tay sau đầu

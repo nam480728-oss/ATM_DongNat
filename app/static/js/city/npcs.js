@@ -2,7 +2,7 @@
 // (chỉ hoạt ảnh – không vật lý, không ghi CSDL), và người qua đường ở vạch kẻ trước cửa hàng (xe cộ nhường).
 import * as THREE from 'three';
 import { makePerson } from './people.js';
-import { L } from './street.js';
+import { L } from './layout.js';
 import { D, publicX } from '../station/dims.js';
 import { groundY } from '../player/player.js';
 
@@ -98,9 +98,10 @@ export function setupNpcs(ctx) {
     const north = Math.random() < 0.5;        // từ vỉa hè trạm sang cửa hàng hay ngược lại
     const z1 = L.WALK.z2 - 0.5, z2 = L.OPP.z1 + 0.5;
     const away = x + (Math.random() < 0.5 ? -1 : 1) * 18;
+    const near = L.WALK.z2 - 0.5, far = (L.OPP.z1 + L.OPP.z2) / 2 - 0.3;
     const path = north
-      ? [{ x: away, z: 3.2 }, { x, z: z1 }, { x, z: z2, cross: true }, { x: x + (away - x) * -1, z: 12.4, end: true }]
-      : [{ x: away, z: 12.4 }, { x, z: z2 }, { x, z: z1, cross: true }, { x: x + (away - x) * -1, z: 3.2, end: true }];
+      ? [{ x: away, z: near }, { x, z: z1 }, { x, z: z2, cross: true }, { x: x + (away - x) * -1, z: far, end: true }]
+      : [{ x: away, z: far }, { x, z: z2 }, { x, z: z1, cross: true }, { x: x + (away - x) * -1, z: near, end: true }];
     spawn('crosser', path);
   }
 

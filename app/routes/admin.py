@@ -14,6 +14,7 @@ from flask import (Blueprint, Response, abort, current_app, jsonify, redirect, r
                    send_from_directory, session, url_for)
 from sqlalchemy import func, or_
 
+from app.areas import AREAS
 from app.i18n import to_english
 from app.models import (SECURITY_KINDS, SECURITY_STATUSES, BalanceLog, CardCode, Merchant, Order, OtpCode, Payout, Product, RejectedItem,
                         SecurityEvent, Setting, Station, Transaction, User, Voucher, db)
@@ -227,6 +228,13 @@ def stations():
 @admin_required
 def provinces():
     return jsonify([{"code": c, "name": n} for c, n in station_service.PROVINCES])
+
+
+@bp.get("/api/admin/areas")
+@admin_required
+def demo_areas():
+    """Các khu Demo 3D (mỗi trạm đứng ở một khu)."""
+    return jsonify([{"slug": a["slug"], "name": a["name"]} for a in AREAS])
 
 
 @bp.post("/api/admin/stations")

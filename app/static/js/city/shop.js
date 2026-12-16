@@ -5,7 +5,7 @@
 // Điều khiển nhân vật: đi vào trong cửa hàng, E ở kệ -> chọn hàng vào giỏ, E ở quầy -> giỏ chuyển sang hóa đơn của
 // thu ngân, đưa voucher, thu ngân bấm Thanh toán (voucher trừ trước, thiếu thì tiền mặt).
 import * as THREE from 'three';
-import { L } from './street.js';
+import { L } from './layout.js';
 import { mesh } from '../world.js';
 import { flyTo } from '../ui/viewButtons.js';
 import { live } from '../station/textures.js';
@@ -58,6 +58,13 @@ const shelfSign = live((text) => {
   return t;
 });
 
+/** Quầy thu ngân: sát vách trái, cách vách 2,1 m (cửa hàng 9 m: x = -2,4) */
+const counterX = () => -L.SHOP.w / 2 + 2.1;
+/** Nhóm hàng của từng kệ: cửa hàng lớn 3 kệ, ki-ốt 2 kệ */
+const shelfDefs = () => (L.SHOP.shelves.length >= 3
+  ? [[['do_uong'], 'Kệ đồ uống', 'ĐỒ UỐNG'], [['do_an'], 'Kệ đồ ăn', 'ĐỒ ĂN'], [['ve_xe', 'khac'], 'Vé xe & hàng khác', 'VÉ XE · KHÁC']]
+  : [[['do_uong'], 'Kệ đồ uống', 'ĐỒ UỐNG'], [['do_an', 've_xe', 'khac'], 'Đồ ăn & hàng khác', 'ĐỒ ĂN · KHÁC']]);
+
 /** Dựng cửa hàng (hệ tọa độ phố): mặt tiền ở z = SHOP.z, quay về phía đường (-Z). */
 export function buildShop(city) {
   const S = L.SHOP;
@@ -95,7 +102,8 @@ export function buildShop(city) {
   awn.rotation.x = -0.18; g.add(awn);
   // bên trong: kệ hàng, quầy thu ngân + máy POS + tủ lạnh
   const shelves = new THREE.MeshStandardMaterial({ map: shelfTex(), roughness: 0.7 });
-  for (const x of [-2.6, 0, 2.6]) {
+  const cx = counterX();
+  for (const x of S.shelves) {
     const sh = mesh(new THREE.BoxGeometry(2.2, 1.9, 0.5), [wall, wall, wall, wall, shelves, shelves], x, 0.95, S.d - 1.4);
     g.add(sh);
   }
@@ -103,26 +111,26 @@ export function buildShop(city) {
   fridge.rotation.y = -Math.PI / 2;
   g.add(fridge);
   const counter = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 });
-  g.add(mesh(new THREE.BoxGeometry(2.4, 1.0, 0.7), counter, -2.4, 0.5, 1.6));
-  g.add(mesh(new THREE.BoxGeometry(2.5, 0.05, 0.8), new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.3 }), -2.4, 1.02, 1.6));
+  g.add(mesh(new THREE.BoxGeometry(2.4, 1.0, 0.7), counter, cx, 0.5, 1.6));
+  g.add(mesh(new THREE.BoxGeometry(2.5, 0.05, 0.8), new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.3 }), cx, 1.02, 1.6));
   const pos = new THREE.Group();
-  pos.position.set(-2.3, 1.05, 1.5);
+  pos.position.set(cx + 0.1, 1.05, 1.5);
   pos.add(mesh(new THREE.BoxGeometry(0.08, 0.25, 0.08), counter, 0, 0.12, 0.05));
   const scr = mesh(new THREE.BoxGeometry(0.42, 0.3, 0.03), new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0ea5e9, emissiveIntensity: 0.6 }), 0, 0.33, 0);
   scr.rotation.x = 0.3; pos.add(scr);
   pos.add(mesh(new THREE.BoxGeometry(0.14, 0.1, 0.06), counter, 0.3, 0.06, -0.1));   // đầu quét QR
   g.add(pos);
   // biển nhóm hàng trên từng kệ
-  ['ĐỒ UỐNG', 'ĐỒ ĂN', 'VÉ XE · KHÁC'].forEach((t, i) => {
+  shelfDefs().forEach(([, , t], i) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.3), new THREE.MeshStandardMaterial({ map: shelfSign(t), roughness: 0.6 }));
-    m.position.set(-2.6 + i * 2.6, 2.1, S.d - 1.66); m.rotation.y = Math.PI;
+    m.position.set(S.shelves[i], 2.1, S.d - 1.66); m.rotation.y = Math.PI;
     g.add(m);
   });
   city.add(g);
   city.updateMatrixWorld(true);     // khung phố đóng băng ma trận -> tính 1 lần cho cửa hàng vừa thêm
   g.userData.action = 'shop';
   g.userData.hint = 'PEACE Mart: bấm để vào quầy thu ngân dùng voucher';
-  return { group: g, counterLocal: new THREE.Vector3(-2.3, 1.3, 1.5) };
+  return { group: g, counterLocal: new THREE.Vector3(cx + 0.1, 1.3, 1.5) };
 }
 
 // ============================================================ ví voucher
@@ -319,12 +327,14 @@ export function setupShop(ctx, stations) {
   function interactionAt(x, z) {
     if (!window.DEMO_SHOP || z < SH.z || z > SH.z + SH.d || Math.abs(x - SH.x) > SH.w / 2) return null;
     const lx = x - SH.x, lz = z - SH.z;
-    if (lx < -0.9 && lx > -3.9 && lz < 1.3) {
+    const cx = counterX();
+    if (lx < cx + 1.5 && lx > cx - 1.5 && lz < 1.3) {
       return { label: cart.length ? `Thanh toán ${vnd(cartTotal())} ở quầy` : 'Quầy thu ngân (dùng voucher)', run: () => openCounter() };
     }
     if (lz > SH.d - 2.6) {
-      const i = lx < -1.3 ? 0 : lx > 1.3 ? 2 : 1;
-      const def = [[['do_uong'], 'Kệ đồ uống'], [['do_an'], 'Kệ đồ ăn'], [['ve_xe', 'khac'], 'Vé xe & hàng khác']][i];
+      const xs = SH.shelves;
+      const i = xs.reduce((best, x, k) => (Math.abs(lx - x) < Math.abs(lx - xs[best]) ? k : best), 0);
+      const def = shelfDefs()[i];
       return { label: `Xem ${def[1].toLowerCase()}`, run: () => openPicker(def[0], def[1]) };
     }
     if (lx > SH.w / 2 - 1.7 && lz > 1.1 && lz < 4.1) return { label: 'Mở tủ lạnh đồ uống', run: () => openPicker(['do_uong'], 'Tủ lạnh đồ uống') };
@@ -371,7 +381,7 @@ export function setupShop(ctx, stations) {
     if (!ctx.player) { openShop(); return; }
     if (ctx.serverState?.user) { toast('Bạn đang dùng trạm. Bấm Kết thúc trên màn hình trạm trước khi qua cửa hàng', 'warning'); return; }
     const P = ctx.player.P;
-    P.x = SH.x - 2.4; P.z = SH.z + 0.8; P.yaw = 0;          // mặt hướng vào quầy
+    P.x = SH.x + counterX(); P.z = SH.z + 0.8; P.yaw = 0;          // mặt hướng vào quầy
     openCounter();
   }
   shopObj.group.userData.onClick = goCounter;

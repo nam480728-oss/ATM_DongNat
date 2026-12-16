@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS station (
   province          CHAR(3)          NULL,                     -- mã tỉnh / thành (app/services/station_service.py)
   lat               DECIMAL(9,6)     NULL,
   lng               DECIMAL(9,6)     NULL,
+  area              VARCHAR(20)      NOT NULL DEFAULT 'my-khe', -- khu Demo 3D (app/areas.py)
   is_active         TINYINT(1)       NOT NULL DEFAULT 1,
   storage_count     INT UNSIGNED     NOT NULL DEFAULT 0,
   storage_capacity  INT UNSIGNED     NOT NULL DEFAULT 300,
@@ -307,11 +308,23 @@ CREATE TABLE IF NOT EXISTS settings (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Dữ liệu khởi tạo
--- 3 trạm mẫu trên đường ven biển (địa chỉ / tọa độ là dữ liệu mẫu, sửa ở trang admin)
-INSERT IGNORE INTO station (id, code, name, address, ward, province, lat, lng, storage_capacity) VALUES
-  (1, 'DNG-001', 'ATM Đồng Nát – Trạm 1', 'Đường Võ Nguyên Giáp (cổng bãi tắm số 1)', 'Phường An Hải', 'DNG', 16.061200, 108.247600, 300),
-  (2, 'DNG-002', 'ATM Đồng Nát – Trạm 2', 'Đường Võ Nguyên Giáp (cổng bãi tắm số 2)', 'Phường An Hải', 'DNG', 16.059400, 108.247900, 300),
-  (3, 'DNG-003', 'ATM Đồng Nát – Trạm 3', 'Đường Võ Nguyên Giáp (cổng bãi tắm số 3)', 'Phường An Hải', 'DNG', 16.057600, 108.248200, 300);
+-- 15 trạm mẫu, 3 trạm mỗi khu Demo 3D (app/areas.py; địa chỉ / tọa độ là dữ liệu mẫu, sửa ở trang admin)
+INSERT IGNORE INTO station (id, code, name, address, ward, province, lat, lng, area, storage_capacity) VALUES
+  (1, 'DNG-001', 'ATM Đồng Nát – Trạm 1', 'Đường Võ Nguyên Giáp (cổng bãi tắm số 1)', 'Phường An Hải', 'DNG', 16.061200, 108.247600, 'my-khe', 300),
+  (2, 'DNG-002', 'ATM Đồng Nát – Trạm 2', 'Đường Võ Nguyên Giáp (cổng bãi tắm số 2)', 'Phường An Hải', 'DNG', 16.059400, 108.247900, 'my-khe', 300),
+  (3, 'DNG-003', 'ATM Đồng Nát – Trạm 3', 'Đường Võ Nguyên Giáp (cổng bãi tắm số 3)', 'Phường An Hải', 'DNG', 16.057600, 108.248200, 'my-khe', 300),
+  (4, 'DNG-004', 'ATM Đồng Nát – Cầu Rồng 1', 'Đường Trần Hưng Đạo (công viên bờ Đông sông Hàn) – điểm 1', 'Phường An Hải', 'DNG', 16.061586, 108.230204, 'cau-rong', 300),
+  (5, 'DNG-005', 'ATM Đồng Nát – Cầu Rồng 2', 'Đường Trần Hưng Đạo (công viên bờ Đông sông Hàn) – điểm 2', 'Phường An Hải', 'DNG', 16.061649, 108.230197, 'cau-rong', 300),
+  (6, 'DNG-006', 'ATM Đồng Nát – Cầu Rồng 3', 'Đường Trần Hưng Đạo (công viên bờ Đông sông Hàn) – điểm 3', 'Phường An Hải', 'DNG', 16.061712, 108.230190, 'cau-rong', 300),
+  (7, 'DNG-007', 'ATM Đồng Nát – Chùa Linh Ứng 1', 'Chùa Linh Ứng, bán đảo Sơn Trà – điểm 1', 'Phường Sơn Trà', 'DNG', 16.099383, 108.276951, 'linh-ung', 300),
+  (8, 'DNG-008', 'ATM Đồng Nát – Chùa Linh Ứng 2', 'Chùa Linh Ứng, bán đảo Sơn Trà – điểm 2', 'Phường Sơn Trà', 'DNG', 16.099383, 108.277016, 'linh-ung', 300),
+  (9, 'DNG-009', 'ATM Đồng Nát – Chùa Linh Ứng 3', 'Chùa Linh Ứng, bán đảo Sơn Trà – điểm 3', 'Phường Sơn Trà', 'DNG', 16.099383, 108.277081, 'linh-ung', 300),
+  (10, 'DNG-010', 'ATM Đồng Nát – Ngũ Hành Sơn 1', 'Đường Huyền Trân Công Chúa (chân núi Thủy Sơn) – điểm 1', 'Phường Ngũ Hành Sơn', 'DNG', 16.002409, 108.262440, 'ngu-hanh-son', 300),
+  (11, 'DNG-011', 'ATM Đồng Nát – Ngũ Hành Sơn 2', 'Đường Huyền Trân Công Chúa (chân núi Thủy Sơn) – điểm 2', 'Phường Ngũ Hành Sơn', 'DNG', 16.002391, 108.262503, 'ngu-hanh-son', 300),
+  (12, 'DNG-012', 'ATM Đồng Nát – Ngũ Hành Sơn 3', 'Đường Huyền Trân Công Chúa (chân núi Thủy Sơn) – điểm 3', 'Phường Ngũ Hành Sơn', 'DNG', 16.002373, 108.262566, 'ngu-hanh-son', 300),
+  (13, 'DNG-013', 'ATM Đồng Nát – Cầu Vàng 1', 'Cầu Vàng, Sun World Bà Nà Hills – điểm 1', 'Xã Bà Nà', 'DNG', 15.995330, 107.995670, 'cau-vang', 300),
+  (14, 'DNG-014', 'ATM Đồng Nát – Cầu Vàng 2', 'Cầu Vàng, Sun World Bà Nà Hills – điểm 2', 'Xã Bà Nà', 'DNG', 15.995267, 107.995667, 'cau-vang', 300),
+  (15, 'DNG-015', 'ATM Đồng Nát – Cầu Vàng 3', 'Cầu Vàng, Sun World Bà Nà Hills – điểm 3', 'Xã Bà Nà', 'DNG', 15.995204, 107.995664, 'cau-vang', 300);
 INSERT IGNORE INTO settings (`key`, `value`, description) VALUES
   ('price_bottle',        '200', 'Giá 1 chai nhựa (VNĐ)'),
   ('price_can',           '300', 'Giá 1 lon nhôm (VNĐ)'),

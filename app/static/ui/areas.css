@@ -36,6 +36,7 @@
 .spot.on span { background: var(--green); color: #fff; font-weight: 700; font-size: 17px; left: 34px; padding: 7px 15px; border-radius: 99px; }
 .spot.on span::before { content: ""; position: absolute; top: 0; bottom: 0; right: 100%; width: 34px; }      /* bấm vào khe giữa chấm và nhãn vẫn ăn */
 .spot.on:hover span { background: var(--pine); }
+.spot.on.left span { left: auto; right: 34px; } .spot.on.left span::before { right: auto; left: 100%; }
 
 @media (max-width: 899px) {
   .pick { display: block; }

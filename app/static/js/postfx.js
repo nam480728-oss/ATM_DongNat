@@ -51,6 +51,8 @@ export function setupPostFx(renderer, scene, camera, container) {
     composer,
     /** bật / tắt GTAO (lượt hậu kỳ nặng nhất) */
     setAO(on) { gtao.enabled = on; },
+    /** độ mạnh bloom (ban đêm đèn lóa hơn) */
+    setBloom(strength, threshold = 0.95) { bloom.strength = strength; bloom.threshold = threshold; },
     render() {
       if (fx.enabled) composer.render();
       else renderer.render(scene, camera);

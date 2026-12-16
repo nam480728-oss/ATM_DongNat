@@ -15,7 +15,7 @@ const levelOf = (s) => (s.is_active ? s.level : 'off');
 const faults = (s) => [s.funnel_jam && 'Kẹt phễu', s.maintenance && 'Đang bảo trì', s.camera_blocked && 'Camera bị che'].filter(Boolean);
 const FILTERS = [['all', 'Tất cả', () => true], ['high', 'Sắp đầy', (s) => s.is_active && s.level !== 'ok'],
   ['error', 'Lỗi', (s) => s.is_active && (faults(s).length || s.security_new)], ['off', 'Tắt', (s) => !s.is_active]];
-export function atm(el, { provinces }) {
+export function atm(el, { provinces, areas = [] }) {
   el.innerHTML = `<header class="head"><h1>ATM</h1><span class="grow"></span><button class="btn btn-main" data-new>Thêm ATM</button></header>
     <div class="atm-page"><div class="atm-left"><div class="chips" role="group" aria-label="Lọc ATM"></div><div id="map" aria-label="Bản đồ các ATM"></div>
       <p class="legend">${Object.entries(LEVEL).map(([k, [t]]) => `<span>${pin(k)}${t}</span>`).join('')}</p></div>
@@ -64,7 +64,7 @@ export function atm(el, { provinces }) {
       <p>Đang dùng: <b>${esc(s.user || 'không có ai')}</b></p>
       <div class="btn-row"><button class="btn btn-main sm" data-do="empty-storage">Đã đổ thùng chứa</button>
         <button class="btn btn-line sm" data-power>${s.is_active ? 'Tạm ngưng ATM' : 'Mở lại'}</button><button class="btn btn-line sm" data-edit>Sửa thông tin</button>
-        ${s.is_active ? `<a class="btn btn-line sm" href="/demo-3d/my-khe?station=${s.id}" target="_blank" rel="noopener">Mở bản 3D</a>` : ''}</div>`;
+        ${s.is_active ? `<a class="btn btn-line sm" href="/demo-3d/${esc(s.area || 'my-khe')}?station=${s.id}" target="_blank" rel="noopener">Mở bản 3D</a>` : ''}</div>`;
   }
   function form(s) {
     editing = true;
@@ -72,6 +72,7 @@ export function atm(el, { provinces }) {
       <label>Tên<input name="name" value="${esc(s?.name || '')}" required></label><label>Số nhà, đường<input name="address" value="${esc(s?.address || '')}" required></label>
       <label>Phường, xã<input name="ward" value="${esc(s?.ward || '')}" required></label>
       <label>Tỉnh, thành phố<select name="province">${provinces.map((p) => `<option value="${p.code}" ${p.code === (s?.province || 'DNG') ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
+      <label>Khu trong Demo 3D<select name="area">${areas.map((a) => `<option value="${a.slug}" ${a.slug === (s?.area || 'my-khe') ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select></label>
       <div class="two tight"><label>Vĩ độ<input name="lat" inputmode="decimal" value="${s?.lat ?? ''}"></label><label>Kinh độ<input name="lng" inputmode="decimal" value="${s?.lng ?? ''}"></label></div>
       <small>Bấm lên bản đồ để lấy vị trí.</small>
       <label>Sức chứa thùng chính (món)<input name="storage_capacity" type="number" min="10" max="100000" value="${s?.storage_capacity ?? 300}"></label>
