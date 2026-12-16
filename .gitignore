@@ -48,3 +48,6 @@ docs/superpowers/
 
 # Node (Tailwind CLI)
 node_modules/
+
+# Tài liệu thi, video, kịch bản (chỉ giữ trên máy)
+Document_ATM/

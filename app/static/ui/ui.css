@@ -91,7 +91,7 @@ img, svg { display: block; }
 .side { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 3px; padding: 4px 14px; overflow-y: auto; scrollbar-width: none; }
 .side a { display: flex; align-items: center; gap: 13px; min-height: 46px; padding: 0 16px; border-radius: 99px; color: #dbeae4; text-decoration: none; font-weight: 500; transition: background-color .15s; }
 .side a:hover { background: rgb(255 255 255 / .1); color: #fff; }
-.side a[aria-current] { background: var(--lime); color: var(--pine); font-weight: 700; }
+.side a[aria-current] { background: var(--lime); color: var(--pine); font-weight: 700; transition: none; }
 .side .ic { width: 22px; height: 22px; color: #8fd9a9; }
 .side a[aria-current] .ic { color: var(--pine); }
 .rail-leaf { margin-top: auto; width: 190px; height: auto; flex: 0 100 150px; min-height: 0; object-fit: cover; object-position: 0 0; }

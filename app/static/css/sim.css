@@ -65,6 +65,7 @@ body:not(.walking) .modes { bottom: 74px; }
 .view-btn.active, .view-btn.on, .modes button.on { background: var(--green); color: #fff; }
 .modes .keys { padding: 0 12px; font-size: 13px; color: var(--muted); white-space: nowrap; }
 body:not(.walking) .modes .keys { display: none; }
+@media (max-width: 1620px) { body:has(.sorter-hud:not([hidden])) .modes .keys { display: none; } }      /* bảng Máy đang xử lý rác khỏi đè lên */
 
 /* ---- thông báo nổi ---- */
 .toasts { position: fixed; top: calc(var(--bar) + 14px); left: 50%; transform: translateX(-50%); z-index: 20; display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(520px, calc(100vw - 32px)); pointer-events: none; }
@@ -148,6 +149,7 @@ body.at-shop .sorter-hud, body.at-shop #hand { display: none; }
 
 /* ---- cảnh báo rác lạ ---- */
 .alarm-banner { position: fixed; z-index: 19; left: 50%; top: calc(var(--bar) + 14px); transform: translateX(-50%); width: min(660px, calc(100vw - 32px)); display: flex; align-items: center; gap: 13px; padding: 12px 14px; border-radius: var(--r); background: var(--red); color: #fff; box-shadow: var(--lift); }
+@media (min-width: 1280px) { body:has(.sorter-hud:not([hidden])) .alarm-banner { width: min(660px, calc(100vw - 848px)); } }      /* không chạm bảng camera bên phải */
 .alarm-banner > .ic { width: 34px; height: 34px; }
 .alarm-banner b { display: block; font-size: 17px; }
 .alarm-banner small { display: block; font-size: 14px; }
